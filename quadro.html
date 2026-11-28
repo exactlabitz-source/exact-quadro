@@ -345,6 +345,9 @@ details.serv label input{width:auto}
 .conf-re{font-size:12px;color:var(--mut);text-decoration:underline}
 .m-conf{display:inline-flex;align-items:center;gap:8px}
 .forn .ent-conf,.forn .m-conf{display:none!important}
+/* leitura (ex.: IOA): só visualiza casos e arquivos */
+.leitura #m-drop,.leitura .sec:has(#m-mover),.leitura #m-txt,.leitura div:has(> #m-com),.leitura #m-visto{display:none!important}
+.leitura .card{cursor:pointer}
 </style>
 </head>
 <body>
@@ -491,7 +494,8 @@ function estimarValor(c){
   if (!itens.length && !aCombinar.length) return null;
   return {itens, aCombinar, desconto:0, estimado:true};
 }
-const ehFornecedor = () => S.perfil === 'fornecedor';
+const ehLeitura = () => S.perfil === 'leitura';
+const ehFornecedor = () => S.perfil === 'fornecedor' || ehLeitura();   // leitura = fornecedor que só visualiza
 const valorOuEstimativa = c => ehFornecedor() ? null : (valorDe(c) || estimarValor(c));
 function vtagHTML(c){
   const v = valorOuEstimativa(c); if (!v) return '';
@@ -569,7 +573,7 @@ async function carregar(silencioso){
   if (!quadrosTrabalho().some(q => q.nome === S.atual)) S.atual = (quadrosTrabalho()[0]||{}).nome;
   const n = naEntrada().length;
   S.carregado = true;
-  document.body.classList.toggle('forn', ehFornecedor());
+  document.body.classList.toggle('forn', ehFornecedor()); document.body.classList.toggle('leitura', ehLeitura());
   if (antes === null) S.view = ehFornecedor() ? 'quadro' : 'entrada';   // ao abrir, começa pela Entrada de casos (fornecedor: no quadro dele)
   if (silencioso && antes !== null && n > antes) toast(`${n - antes} caso(s) novo(s) chegaram na Entrada`, false, 'Ver', () => { S.view = 'entrada'; render(); });
   document.title = (n ? `(${n}) ` : '') + 'Exact · Quadro de Casos';
@@ -823,6 +827,7 @@ const board = $('#board');
 /* ===== ARRASTAR CARTÕES (estilo Trello · mouse e toque) ===== */
 const DR = {st:null, semClique:false, x:0, y:0, loop:null};
 board.addEventListener('pointerdown', e => {
+  if (ehLeitura()) return;
   const card = e.target.closest('.card');
   if (!card || (e.pointerType === 'mouse' && e.button !== 0)) return;
   const r = card.getBoundingClientRect();
@@ -1069,7 +1074,7 @@ document.addEventListener('drop', e => {
   document.querySelectorAll('.solta').forEach(x => x.classList.remove('solta'));
   if (e.target.closest?.('#m-drop')) return;
   const el = e.target.closest?.('.card, .ent-card');
-  const c = el && S.casos.find(x => x.id === el.dataset.id); if (c) enviarParaCaso(c, e.dataTransfer);
+  const c = el && S.casos.find(x => x.id === el.dataset.id); if (c && !ehLeitura()) enviarParaCaso(c, e.dataTransfer);
 });
 
 function abrirCaso(id){
