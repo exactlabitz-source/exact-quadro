@@ -16,15 +16,17 @@
 
   const ext = n => (String(n).toLowerCase().match(/\.([a-z0-9]+)$/) || [, ''])[1];
   const ehDicomArq = (n) => { const e = ext(n), b = String(n).split('/').pop().toUpperCase(); return e === 'dcm' || e === 'dicom' || b === 'DICOMDIR' || (!e && /^[A-Z0-9_]{1,16}$/i.test(b)); };
-  function destinoDe(nome) {
-    const e = ext(nome);
+  function destinoDe(nome, mime) {
+    const e = ext(nome), t = String(mime || '').toLowerCase();
+    if (t.startsWith('audio/') || /^audio-/i.test(nome) || ['m4a', 'mp3', 'ogg', 'oga', 'opus', 'wav', 'aac', 'amr'].includes(e)) return '';
     if (['stl', 'ply', 'obj', '3mf', 'dxd', 'off'].includes(e)) return 'STL';
-    if (['jpg', 'jpeg', 'png', 'heic', 'heif', 'webp', 'gif', 'bmp', 'tif', 'tiff', 'mp4', 'mov', 'm4v', 'avi', '3gp'].includes(e)) return 'FOTOS';
+    if (t.startsWith('video/') || ['mp4', 'mov', 'm4v', 'avi', '3gp', '3g2', 'webm', 'mkv', 'hevc', 'wmv', 'mts', 'm2ts'].includes(e)) return 'VIDEOS';
+    if (t.startsWith('image/') || ['jpg', 'jpeg', 'png', 'heic', 'heif', 'webp', 'gif', 'bmp', 'tif', 'tiff'].includes(e)) return 'FOTOS';
     if (['dcm', 'dicom'].includes(e)) return 'DICOM';
     if (['zip', 'rar', '7z'].includes(e)) return /stl|scan|escane|modelo|model|intraoral/i.test(nome) ? 'STL' : 'DICOM';
     return '';
   }
-  const NOME_DEST = { STL: 'STL', FOTOS: 'Fotos', DICOM: 'DICOM', '': 'Pasta principal' };
+  const NOME_DEST = { STL: 'STL', FOTOS: 'Fotos', VIDEOS: 'Vídeos', DICOM: 'DICOM', '': 'Pasta principal' };
   const mb = b => (b / 1048576).toFixed(b < 10485760 ? 1 : 0).replace('.', ',') + ' MB';
 
   // ---------- coleta (arquivos soltos e pastas arrastadas) ----------
@@ -61,11 +63,11 @@
     for (const p of pastas) {
       const temDicom = p.arquivos.some(a => ehDicomArq(a.caminho));
       if (temDicom) itens.push({ tipo: 'zip', nome: p.nome, arquivos: p.arquivos, destino: 'DICOM', tamanho: p.arquivos.reduce((s, a) => s + a.file.size, 0) });
-      else p.arquivos.forEach(a => itens.push({ tipo: 'arquivo', file: a.file, nome: a.file.name, destino: destinoDe(a.file.name), tamanho: a.file.size }));
+      else p.arquivos.forEach(a => itens.push({ tipo: 'arquivo', file: a.file, nome: a.file.name, destino: destinoDe(a.file.name, a.file.type), tamanho: a.file.size }));
     }
     const dcmSoltos = soltos.filter(f => f && ['dcm', 'dicom'].includes(ext(f.name)));
     if (dcmSoltos.length) itens.push({ tipo: 'zip', nome: 'tomografia', arquivos: dcmSoltos.map(f => ({ file: f, caminho: f.name })), destino: 'DICOM', tamanho: dcmSoltos.reduce((s, f) => s + f.size, 0) });
-    soltos.filter(f => f && !dcmSoltos.includes(f)).forEach(f => itens.push({ tipo: 'arquivo', file: f, nome: f.name, destino: destinoDe(f.name), tamanho: f.size }));
+    soltos.filter(f => f && !dcmSoltos.includes(f)).forEach(f => itens.push({ tipo: 'arquivo', file: f, nome: f.name, destino: destinoDe(f.name, f.type), tamanho: f.size }));
     return itens;
   }
 

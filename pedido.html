@@ -295,7 +295,7 @@ atualizarDentes();
 const fmtMB = b => (b/1048576).toFixed(1).replace('.',',') + ' MB';
 function addArquivo(nome, mime, blob){
   const f = blob instanceof File && blob.name === nome ? blob : new File([blob], nome, {type: mime || 'application/octet-stream'});
-  arquivos.push({tipo:'arquivo', file:f, nome, destino: EXU.destinoDe(nome), tamanho: f.size, url: (mime||'').startsWith('audio') ? URL.createObjectURL(f) : ''});
+  arquivos.push({tipo:'arquivo', file:f, nome, destino: EXU.destinoDe(nome, mime || f.type), tamanho: f.size, url: (mime||'').startsWith('audio') ? URL.createObjectURL(f) : ''});
   renderArquivos();
 }
 async function addFonte(fonte){ (await EXU.coletar(fonte)).forEach(it => arquivos.push(it)); renderArquivos(); }
