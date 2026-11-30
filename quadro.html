@@ -348,6 +348,7 @@ details.serv label input{width:auto}
 /* leitura (ex.: IOA): só visualiza casos e arquivos */
 .leitura #m-drop,.leitura .sec:has(#m-mover),.leitura #m-txt,.leitura div:has(> #m-com),.leitura #m-visto{display:none!important}
 .leitura .card{cursor:pointer}
+.mat-ed{display:flex;flex-wrap:wrap;gap:6px 22px;padding:6px 0}.mat-ed label{display:flex;align-items:center;gap:6px;font-size:13.5px;text-transform:none;letter-spacing:0;font-weight:500;color:var(--ink,#0f2a3d);cursor:pointer}.mat-ed input{width:auto}
 </style>
 </head>
 <body>
@@ -1111,7 +1112,7 @@ function abrirCaso(id){
           ${campo('dataSolicitacao','Data da solicitação',c.dataSolicitacao,'date')}
           ${campo('dentes','Dentes',c.dentes)}
           ${campo('cor','Cor do trabalho',c.cor)}
-          <div><label>Material restaurador</label><select data-k="material"><option value="">—</option>${opcoes(['Resina impressa','PMMA','Dissilicato de lítio','Zircônia'], c.material)}</select></div>
+          <div class="full"><label>Material restaurador</label><input type="hidden" data-k="material" id="m-mat-v"><div class="mat-ed">${(() => { const atual = String(c.material||'').split(/\s*,\s*/).filter(Boolean), base = ['Resina impressa','PMMA','Dissilicato de lítio','Zircônia']; return [...base, ...atual.filter(x => !base.includes(x))].map(m => `<label><input type="checkbox" class="m-mat" value="${esc(m)}" ${atual.includes(m)?'checked':''}> ${esc(m)}</label>`).join(''); })()}</div></div>
           ${campo('componente','Componente protético / scanbody',c.componente)}
           ${campo('prazo','Prazo',c.prazo,'date')}
           ${campo('observacoes','Observações sobre o trabalho',c.observacoes,'area',true)}
@@ -1179,6 +1180,7 @@ function abrirCaso(id){
     const box = $('#m-campos');
     box.querySelectorAll('[data-k]').forEach(el => { el.value = c[el.dataset.k] ?? ''; });
     box.querySelectorAll('[data-serv]').forEach(el => { el.checked = servicosDe(c).includes(el.value); });
+    box.querySelectorAll('.m-mat').forEach(el => { el.checked = String(c.material||'').split(/\s*,\s*/).includes(el.value); });
     modoEdicao(false);
   };
   $('#m-resp').onchange = async e => {
@@ -1186,6 +1188,7 @@ function abrirCaso(id){
     catch(err){ toast(err.message, true); }
   };
   $('#m-salvar').onclick = async () => {
+    const mv = $('#m-mat-v'); if (mv) mv.value = [...document.querySelectorAll('#m-campos .m-mat:checked')].map(x => x.value).join(', ');
     const dados = {}; document.querySelectorAll('#m-campos [data-k]').forEach(el => dados[el.dataset.k] = el.value);
     dados.servico = [...document.querySelectorAll('#m-campos [data-serv]:checked')].map(x=>x.value).join('; ');
     if (!dados.paciente.trim()) return toast('O nome do paciente não pode ficar vazio', true);

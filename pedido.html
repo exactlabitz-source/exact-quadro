@@ -171,12 +171,12 @@ footer{text-align:center;color:var(--mut);font-size:12.5px;padding:0 0 30px}
   </section>
 
   <section class="box"><label><span class="t">Cor do Trabalho:</span><input name="cor"></label></section>
-  <section class="box"><span class="t">Material restaurador:</span>
+  <section class="box"><span class="t">Material restaurador: <small style="font-weight:500;color:var(--mut)">(pode marcar mais de um)</small></span>
     <div class="mat">
-      <label class="chk"><input type="radio" name="material" value="Resina impressa"> Resina impressa</label>
-      <label class="chk"><input type="radio" name="material" value="PMMA"> PMMA</label>
-      <label class="chk"><input type="radio" name="material" value="Dissilicato de lítio"> Dissilicato de lítio</label>
-      <label class="chk"><input type="radio" name="material" value="Zircônia"> Zircônia</label>
+      <label class="chk"><input type="checkbox" name="material" value="Resina impressa"> Resina impressa</label>
+      <label class="chk"><input type="checkbox" name="material" value="PMMA"> PMMA</label>
+      <label class="chk"><input type="checkbox" name="material" value="Dissilicato de lítio"> Dissilicato de lítio</label>
+      <label class="chk"><input type="checkbox" name="material" value="Zircônia"> Zircônia</label>
     </div>
   </section>
   <section class="box"><label><span class="t">Componente Protético/Scanbody Utilizado:</span><input class="w60" name="componente"></label></section>
@@ -370,7 +370,7 @@ async function enviar(){
     dataSolicitacao: v('dataSolicitacao'),
     servicos: [...document.querySelectorAll('[name=servicos]:checked')].map(x => x.value),
     dentes: [...dentes].sort((a,b)=>a-b),
-    cor: v('cor'), material: ($('[name=material]:checked')?.value || ''), componente: v('componente'), observacoes: v('observacoes')
+    cor: v('cor'), material: [...document.querySelectorAll('[name=material]:checked')].map(x => x.value).join(', '), componente: v('componente'), observacoes: v('observacoes')
   };
   const falta = [];
   if (!v('pacNome')) falta.push('nome do paciente');
