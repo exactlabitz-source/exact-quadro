@@ -35,6 +35,7 @@ input:focus,textarea:focus,select:focus{outline:3px solid rgba(222,39,119,.18);b
 .fone span{border:1px solid var(--line);border-right:0;border-radius:9px 0 0 9px;padding:10px;background:#eef2f8;font-weight:600;white-space:nowrap}
 .fone input{border-radius:0 9px 9px 0}
 .chk{display:flex;gap:10px;align-items:flex-start;margin:8px 0;cursor:pointer}
+.mat{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));column-gap:16px}
 .chk input{width:19px;height:19px;margin:2px 0 0;flex:none;accent-color:var(--pink)}
 .odo{overflow-x:auto}
 .odo-l{display:flex;justify-content:space-between;font-size:12px;color:var(--mut);min-width:560px;padding:0 4px}
@@ -169,7 +170,14 @@ footer{text-align:center;color:var(--mut);font-size:12.5px;padding:0 0 30px}
   </section>
 
   <section class="box"><label><span class="t">Cor do Trabalho:</span><input name="cor"></label></section>
-  <section class="box"><label><span class="t">Material restaurador:</span><input name="material"></label></section>
+  <section class="box"><span class="t">Material restaurador:</span>
+    <div class="mat">
+      <label class="chk"><input type="radio" name="material" value="Resina impressa"> Resina impressa</label>
+      <label class="chk"><input type="radio" name="material" value="PMMA"> PMMA</label>
+      <label class="chk"><input type="radio" name="material" value="Dissilicato de lítio"> Dissilicato de lítio</label>
+      <label class="chk"><input type="radio" name="material" value="Zircônia"> Zircônia</label>
+    </div>
+  </section>
   <section class="box"><label><span class="t">Componente Protético/Scanbody Utilizado:</span><input class="w60" name="componente"></label></section>
   <section class="box"><label><span class="t">Observações sobre o trabalho:</span><textarea name="observacoes" rows="5"></textarea></label></section>
 
@@ -361,7 +369,7 @@ async function enviar(){
     dataSolicitacao: v('dataSolicitacao'),
     servicos: [...document.querySelectorAll('[name=servicos]:checked')].map(x => x.value),
     dentes: [...dentes].sort((a,b)=>a-b),
-    cor: v('cor'), material: v('material'), componente: v('componente'), observacoes: v('observacoes')
+    cor: v('cor'), material: ($('[name=material]:checked')?.value || ''), componente: v('componente'), observacoes: v('observacoes')
   };
   const falta = [];
   if (!v('pacNome')) falta.push('nome do paciente');

@@ -1111,7 +1111,7 @@ function abrirCaso(id){
           ${campo('dataSolicitacao','Data da solicitação',c.dataSolicitacao,'date')}
           ${campo('dentes','Dentes',c.dentes)}
           ${campo('cor','Cor do trabalho',c.cor)}
-          ${campo('material','Material restaurador',c.material)}
+          <div><label>Material restaurador</label><select data-k="material"><option value="">—</option>${opcoes(['Resina impressa','PMMA','Dissilicato de lítio','Zircônia'], c.material)}</select></div>
           ${campo('componente','Componente protético / scanbody',c.componente)}
           ${campo('prazo','Prazo',c.prazo,'date')}
           ${campo('observacoes','Observações sobre o trabalho',c.observacoes,'area',true)}
