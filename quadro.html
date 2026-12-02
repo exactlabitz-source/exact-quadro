@@ -349,6 +349,15 @@ details.serv label input{width:auto}
 .leitura #m-drop,.leitura .sec:has(#m-mover),.leitura #m-txt,.leitura div:has(> #m-com),.leitura #m-visto{display:none!important}
 .leitura .card{cursor:pointer}
 .mat-ed{display:flex;flex-wrap:wrap;gap:6px 22px;padding:6px 0}.mat-ed label{display:flex;align-items:center;gap:6px;font-size:13.5px;text-transform:none;letter-spacing:0;font-weight:500;color:var(--ink,#0f2a3d);cursor:pointer}.mat-ed input{width:auto}
+.busca-box{position:relative;flex:1;min-width:180px;max-width:420px}
+.busca-box #busca{width:100%}
+#busca-res{position:absolute;top:calc(100% + 6px);left:0;width:min(480px,92vw);background:#fff;border-radius:10px;box-shadow:0 12px 32px rgba(0,20,60,.3);z-index:60;max-height:70vh;overflow-y:auto;padding:6px}
+.br-item{display:block;width:100%;text-align:left;border:0;background:transparent;border-radius:8px;padding:8px 10px;cursor:pointer;color:var(--navy)}
+.br-item:hover,.br-item:focus{background:#eef3fa}
+.br-item b{display:block;font-size:14px}
+.br-item span{display:block;font-size:12px;color:var(--mut);margin-top:1px}
+.br-item em{display:inline-block;margin-top:4px;font-style:normal;font-size:11.5px;font-weight:700;color:#21508f;background:#e6eef9;border-radius:6px;padding:2px 7px}
+.br-mais{font-size:12.5px;color:var(--mut);padding:8px 10px}
 </style>
 </head>
 <body>
@@ -376,7 +385,7 @@ details.serv label input{width:auto}
 <div id="app" hidden>
   <div class="top">
     <img class="logo" src="logo-exact.png" alt="Exact">
-    <input id="busca" type="search" placeholder="Buscar paciente, dentista, OS…">
+    <div class="busca-box"><input id="busca" type="search" placeholder="Buscar paciente, dentista, OS…" autocomplete="off"><div id="busca-res" hidden></div></div>
     <select id="f-lbl" title="Filtrar por etiqueta"><option value="">Todas as etiquetas</option></select>
     <select id="f-orig" title="Filtrar por origem do trabalho"><option value="">Todas as origens</option><option value="part">Consultório Particular</option><option value="pos">Pós-Graduação / Curso</option></select>
     <button class="btn on" id="b-quadro">Quadros</button>
@@ -747,7 +756,32 @@ $('#tabs').addEventListener('click', e => {
 });
 $('#f-lbl').onchange = e => { S.filtroLbl = e.target.value; render(); };
 $('#f-orig').onchange = e => { S.filtroOrig = e.target.value; render(); };
-$('#busca').addEventListener('input', e => { S.busca = e.target.value; if (S.view==='quadro') render(); });
+$('#busca').addEventListener('input', e => { S.busca = e.target.value; if (S.view==='quadro') render(); else renderTabs(); mostrarBusca(); });
+/* resultados da busca: procura o paciente em todos os quadros e abre o cartão */
+function mostrarBusca(){
+  const box = $('#busca-res'), t = norm(S.busca || '');
+  if (t.length < 2) { box.hidden = true; return; }
+  const achados = S.casos.filter(c => norm([c.id, c.paciente, c.dentista].join(' ')).includes(t))
+    .sort((a, b) => (norm(a.paciente).startsWith(t) ? 0 : 1) - (norm(b.paciente).startsWith(t) ? 0 : 1) || String(a.paciente).localeCompare(String(b.paciente)));
+  box.innerHTML = achados.length
+    ? achados.slice(0, 15).map(c => `<button type="button" class="br-item" data-id="${esc(c.id)}"><b>${esc(c.paciente)}</b><span>${esc(c.id)} · Dr(a). ${esc(c.dentista||'—')}</span><em>${c.quadro === 'Entrada dos Casos' ? 'Entrada de casos' : esc(c.quadro) + ' › ' + esc(c.coluna)}</em></button>`).join('') + (achados.length > 15 ? `<div class="br-mais">+${achados.length - 15} resultados — continue digitando para filtrar</div>` : '')
+    : `<div class="br-mais">Nenhum paciente encontrado nos quadros.${ehFornecedor() ? '' : ' Se o caso foi arquivado, procure em "Arquivados".'}</div>`;
+  box.hidden = false;
+}
+$('#busca-res').addEventListener('mousedown', e => e.preventDefault());
+$('#busca-res').addEventListener('click', e => {
+  const b = e.target.closest('.br-item'); if (!b) return;
+  const c = S.casos.find(x => x.id === b.dataset.id); if (!c) return;
+  $('#busca-res').hidden = true;
+  if (c.quadro === 'Entrada dos Casos') S.view = 'entrada'; else { S.view = 'quadro'; S.atual = c.quadro; }
+  S.busca = ''; $('#busca').value = ''; render(); abrirCaso(c.id);
+});
+$('#busca').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { const b = $('#busca-res .br-item'); if (b && !$('#busca-res').hidden) { e.preventDefault(); b.click(); } }
+  if (e.key === 'Escape') $('#busca-res').hidden = true;
+});
+$('#busca').addEventListener('focus', mostrarBusca);
+$('#busca').addEventListener('blur', () => setTimeout(() => { $('#busca-res').hidden = true; }, 150));
 $('#b-quadro').onclick = () => { S.view = S.view==='rel' ? 'quadro' : S.view; render(); };
 $('#b-rel').onclick = async () => { S.view='rel'; render(); await carregarRel(); };
 $('#b-arqv').onclick = async () => { S.view='arq'; render(); await carregarArq(); };
