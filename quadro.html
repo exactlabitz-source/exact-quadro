@@ -213,6 +213,20 @@ body.arrastando,body.arrastando *{cursor:grabbing!important}
 .kpi span{font-size:12px;color:var(--mut);font-weight:600}
 .rgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:12px}
 .rcard{background:#fff;border-radius:12px;padding:14px 16px;box-shadow:var(--sh)}
+.rmodo{display:flex;gap:6px;margin-bottom:12px}
+.rmodo button{border:0;border-radius:20px;padding:8px 16px;font-weight:700;background:rgba(255,255,255,.25);color:#fff;cursor:pointer}
+.rmodo button.on{background:#fff;color:#1c4682}
+.rd-top{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
+.rd-top h3{margin:0;font-size:18px;flex:1}
+.pend-t{display:flex;align-items:center;gap:8px}
+.pend-t b.n{background:#eef2f5;border-radius:10px;padding:1px 9px;font-size:12px}
+.pend-t b.n.red{background:#fde2e2;color:#b3261e}.pend-t b.n.amb{background:#fff1d6;color:#9a5b00}
+.du{font-weight:700;white-space:nowrap}.du.red{color:#b3261e}.du.amb{color:#b26a00}.du.ok{color:#1f7a4d}.du.esp{color:#5f7282}
+.rd-lista{margin:0;padding:0;list-style:none;font-size:13px}
+.rd-lista li{padding:6px 0;border-bottom:1px solid #eef2f5;cursor:pointer}
+.rd-lista li:last-child{border:0}.rd-lista li span{color:var(--mut)}
+.naoadm #b-rel{display:none!important}
+@media print{.top,.tabs,.rmodo,.rd-acoes,#b-arqv{display:none!important}#app{background:#fff!important}#reports{overflow:visible}.rcard{box-shadow:none;border:1px solid #ddd;break-inside:avoid}}
 .rcard h4{margin:0 0 4px;font-size:14px}
 .rcard .sub{margin:0 0 10px;font-size:12px;color:var(--mut)}
 .bar{display:grid;grid-template-columns:minmax(120px,42%) 1fr auto;gap:8px;align-items:center;font-size:12.5px;margin:5px 0}
@@ -583,7 +597,7 @@ async function carregar(silencioso){
   if (!quadrosTrabalho().some(q => q.nome === S.atual)) S.atual = (quadrosTrabalho()[0]||{}).nome;
   const n = naEntrada().length;
   S.carregado = true;
-  document.body.classList.toggle('forn', ehFornecedor()); document.body.classList.toggle('leitura', ehLeitura());
+  document.body.classList.toggle('forn', ehFornecedor()); document.body.classList.toggle('naoadm', S.perfil !== 'admin'); if (S.perfil !== 'admin' && S.view === 'rel') S.view = 'entrada'; document.body.classList.toggle('leitura', ehLeitura());
   if (antes === null) S.view = ehFornecedor() ? 'quadro' : 'entrada';   // ao abrir, começa pela Entrada de casos (fornecedor: no quadro dele)
   if (silencioso && antes !== null && n > antes) toast(`${n - antes} caso(s) novo(s) chegaram na Entrada`, false, 'Ver', () => { S.view = 'entrada'; render(); });
   document.title = (n ? `(${n}) ` : '') + 'Exact · Quadro de Casos';
@@ -1377,15 +1391,18 @@ $('#modal').addEventListener('click', e => { if (e.target.id==='modal' || e.targ
 document.addEventListener('keydown', e => { if (e.key==='Escape' && !$('#modal').hidden) fecharModal(); });
 
 /* ===== RELATÓRIOS ===== */
-const RF = {de:'', ate:'', quadro:'', servico:'', pessoa:''};
+const RF = {de:'', ate:'', quadro:'', servico:'', pessoa:'', modo:'dia', dia:''};
 async function carregarRel(){
   $('#reports').innerHTML = '<p class="muted">Carregando relatórios…</p>';
   try { S.rel = await api('relatorio'); renderRel(); }
   catch(e){ $('#reports').innerHTML = `<p class="erro">${esc(e.message)}</p>`; }
 }
 
+const modoRelHTML = () => `<div class="rmodo"><button data-m="dia" class="${RF.modo==='dia'?'on':''}">Resumo do dia</button><button data-m="geral" class="${RF.modo==='geral'?'on':''}">Visão geral</button></div>`;
+function ligarModoRel(){ $('#reports').querySelectorAll('.rmodo button').forEach(b => b.onclick = () => { RF.modo = b.dataset.m; renderRel(); }); }
 function renderRel(){
   if (!S.rel) return;
+  if (RF.modo === 'dia') { renderResumo(); ligarModoRel(); return; }
   if (!RF.de){ const d = new Date(); RF.de = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-01`; RF.ate = hojeISO(); }
   const R = S.rel, qs = R.quadros;
   const ult = {}; qs.forEach(q => ult[q.nome] = q.colunas.length ? q.colunas[q.colunas.length-1].nome : '');
@@ -1433,7 +1450,7 @@ function renderRel(){
   const maxM = Math.max(1, ...pm.map(x=>x[1]));
   const n1 = v => v.toFixed(1).replace('.',',');
 
-  $('#reports').innerHTML = `
+  $('#reports').innerHTML = modoRelHTML() + `
   <div class="rfil">
     <div><label>De</label><input type="date" id="r-de" value="${RF.de}"></div>
     <div><label>Até</label><input type="date" id="r-ate" value="${RF.ate}"></div>
@@ -1479,6 +1496,109 @@ function renderRel(){
   $('#r-mes').onclick = () => { RF.de=''; renderRel(); };
   $('#r-csv').onclick = () => csv(per);
   $('#reports').querySelectorAll('tr.click').forEach(tr => tr.onclick = () => abrirCaso(tr.dataset.id));
+  ligarModoRel();
+}
+
+/* ----- Resumo do dia ----- */
+const META_UTEIS = 5, LIMITE_UTEIS = 7;          // meta de entrega: 5 dias úteis · depois de 7 = atrasado
+const diaLocal = iso => { if (!iso) return ''; const x = new Date(iso); if (isNaN(x)) return String(iso).slice(0,10); return new Date(x - x.getTimezoneOffset()*6e4).toISOString().slice(0,10); };
+function uteisEntre(isoIni, fim = new Date()){      // dias úteis (seg–sex) desde o dia seguinte ao pedido até hoje
+  if (!isoIni) return 0; const d = new Date(diaLocal(isoIni) + 'T12:00:00'), f = new Date(diaLocal(fim.toISOString ? fim.toISOString() : fim) + 'T12:00:00'); let n = 0;
+  while (d < f) { d.setDate(d.getDate()+1); const w = d.getDay(); if (w && w < 6) n++; } return n;
+}
+function somaUteis(isoIni, n){ const d = new Date(diaLocal(isoIni) + 'T12:00:00'); while (n > 0) { d.setDate(d.getDate()+1); const w = d.getDay(); if (w && w < 6) n--; } return d.toISOString().slice(0,10); }
+const esperaDentista = col => /aguard|autoriza|pagamento/i.test(String(col||''));   // etapa parada por conta do dentista: não conta como atraso nosso
+const fmtDM = d => d ? d.split('-').reverse().slice(0,2).join('/') : '';
+
+function renderResumo(){
+  const R = S.rel; if (!RF.dia) RF.dia = hojeISO();
+  const D0 = RF.dia, ehHoje = D0 === hojeISO();
+  const doDia = iso => diaLocal(iso) === D0;
+  const info = id => S.casos.find(c => c.id === id) || R.casos.find(c => c.id === id) || {id};
+  const onde = c => ehEntrada(c.quadro) ? 'Entrada' : `${c.quadro} › ${c.coluna}`;
+  const porCaso = {}; R.historico.forEach(h => (porCaso[h.casoId] ||= []).push(h));
+  const doForm = c => (porCaso[c.id]||[]).some(h => h.usuario === 'Formulário');
+
+  const entraram = R.casos.filter(c => doDia(c.criadoEm)).sort((a,b)=>a.criadoEm<b.criadoEm?-1:1);
+  const movsDia = R.historico.filter(h => h.deColuna && h.usuario && h.usuario !== 'Formulário' && doDia(h.quando)).sort((a,b)=>a.quando<b.quando?-1:1);
+  const finalizados = movsDia.filter(h => colFinal(h.paraColuna) && !colFinal(h.deColuna));
+  const andaram = new Set(movsDia.map(h => h.casoId));
+
+  // situação AGORA (casos ativos que ainda não estão em coluna de entregue/finalizado)
+  const abertos = S.casos.filter(c => c.status === 'ativo' && !colFinal(c.coluna)).map(c => {
+    const du = uteisEntre(c.criadoEm);
+    const meta = c.prazo || somaUteis(c.criadoEm, META_UTEIS);
+    if (esperaDentista(c.coluna)) return {c, du, meta, nivel:'esp'};
+    if (c.prazo) { const hj = hojeISO(); return {c, du, meta, amanha: c.prazo === somaUteis(hj, 1), nivel: c.prazo < hj ? 'red' : c.prazo === hj ? 'amb' : 'ok'}; }   // prazo do dentista manda
+    return {c, du, meta, amanha: du === META_UTEIS - 1, nivel: du > LIMITE_UTEIS ? 'red' : du >= META_UTEIS ? 'amb' : 'ok'};
+  });
+  const esperando = abertos.filter(x => x.nivel === 'esp').sort((a,b)=>a.c.colunaDesde<b.c.colunaDesde?-1:1);
+  const atrasados = abertos.filter(x => x.nivel === 'red').sort((a,b)=>b.du-a.du);
+  const foraMeta = abertos.filter(x => x.nivel === 'amb').sort((a,b)=>b.du-a.du);
+  const venceAmanha = abertos.filter(x => x.nivel === 'ok' && x.amanha);
+  const novosArq = S.casos.filter(c => nNovos(c) > 0);
+  const semConf = S.casos.filter(c => c.status === 'ativo' && !c.confirmadoEm && doForm(c) && dias(c.criadoEm) <= 7);
+  const semValor = abertos.map(x => x.c).filter(c => origemTipo(c) === 'part' && !valorDe(c));
+
+  const pessoas = {}; (R.atividades||[]).filter(a => doDia(a.quando) && a.usuario && a.usuario !== 'Formulário' && a.acao !== 'Entrou no quadro')
+    .forEach(a => { const p = (pessoas[a.usuario] ||= {total:0, Moveu:0, Comentou:0}); p.total++; if (a.acao in p) p[a.acao]++; });
+
+  const linhaCaso = (x, extra = '') => { const c = x.c || x; return `<tr class="click" data-id="${esc(c.id)}"><td>${esc(c.id)}</td><td><b>${esc(c.paciente)}</b></td><td>${esc(c.dentista)}</td><td>${esc(c.servico)}</td><td>${esc(onde(c))}<br><span class="muted">nesta etapa há ${dias(c.colunaDesde)} dia(s)</span></td>${extra}</tr>`; };
+  const tabPrazo = lista => lista.length ? `<table class="tbl"><tr><th>OS</th><th>Paciente</th><th>Dentista</th><th>Serviço</th><th>Onde está</th><th>Dias úteis</th><th>Meta</th></tr>
+    ${lista.map(x => linhaCaso(x, `<td class="du ${x.nivel}">${x.du}</td><td>${fmtDM(x.meta)}${x.c.prazo?' <span class="muted">(dentista)</span>':''}</td>`)).join('')}</table>` : '<p class="muted">Nenhum. 👍</p>';
+  const tabSimples = lista => lista.length ? `<table class="tbl"><tr><th>OS</th><th>Paciente</th><th>Dentista</th><th>Serviço</th><th>Onde está</th></tr>${lista.map(c => linhaCaso(c)).join('')}</table>` : '<p class="muted">Nenhum. 👍</p>';
+  const cab = (t, n, cor, sub) => `<div class="pend-t"><h4>${t}</h4><b class="n ${n?cor:''}">${n}</b></div><p class="sub">${sub}</p>`;
+  const li = (id, txt) => `<li data-id="${esc(id)}">${txt}</li>`;
+
+  RF._txt = [
+    `*Resumo EXACT — ${D0.split('-').reverse().join('/')}*`, '',
+    `📥 Entraram: ${entraram.length}  |  🔄 Andaram: ${andaram.size}  |  ✅ Finalizados: ${finalizados.length}`,
+    `📦 Em andamento: ${abertos.length}  |  🔴 Atrasados: ${atrasados.length}  |  🟡 Fora da meta: ${foraMeta.length}`,
+    ...(atrasados.length ? ['', '*🔴 Atrasados (mais de 7 dias úteis)*', ...atrasados.map(x => `• ${x.c.paciente} (${x.c.servico}) — Dr(a). ${x.c.dentista} — ${x.du} dias úteis — ${onde(x.c)}`)] : []),
+    ...(foraMeta.length ? ['', '*🟡 Passaram da meta de 5 dias úteis*', ...foraMeta.map(x => `• ${x.c.paciente} (${x.c.servico}) — ${x.du} dias úteis — ${onde(x.c)}`)] : []),
+    ...(venceAmanha.length ? ['', '*⏰ Vencem amanhã*', ...venceAmanha.map(x => `• ${x.c.paciente} (${x.c.servico}) — ${onde(x.c)}`)] : []),
+    ...(esperando.length ? ['', '*⏸ Esperando o dentista*', ...esperando.map(x => `• ${x.c.paciente} — Dr(a). ${x.c.dentista} — ${x.c.coluna} há ${dias(x.c.colunaDesde)} dia(s)`)] : []),
+    ...(novosArq.length ? ['', '*📎 Arquivos novos não vistos*', ...novosArq.map(c => `• ${c.paciente} — ${onde(c)}`)] : []),
+    ...(semConf.length ? ['', '*💬 Pedidos sem confirmação ao dentista*', ...semConf.map(c => `• ${c.paciente} — Dr(a). ${c.dentista}`)] : []),
+    ...(semValor.length ? ['', '*💰 Particular sem valor confirmado*', ...semValor.map(c => `• ${c.paciente} — Dr(a). ${c.dentista}`)] : []),
+  ].join('\n');
+
+  $('#reports').innerHTML = modoRelHTML() + `
+  <div class="rfil rd-top"><h3>Resumo de ${new Date(D0+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'long', day:'2-digit', month:'long'})}</h3>
+    <div><label>Dia</label><input type="date" id="rd-dia" value="${D0}" max="${hojeISO()}"></div>
+    <div class="rd-acoes" style="min-width:auto"><button class="btn" id="rd-hoje">Hoje</button> <button class="btn wa" id="rd-wa">Copiar para o WhatsApp</button> <button class="btn" id="rd-imp">Imprimir / PDF</button></div>
+  </div>
+  <div class="kpis">
+    <div class="kpi"><span>Entraram no dia</span><b>${entraram.length}</b></div>
+    <div class="kpi"><span>Casos que andaram</span><b>${andaram.size}</b></div>
+    <div class="kpi"><span>Finalizados / entregues</span><b style="color:${finalizados.length?'#1f7a4d':'inherit'}">${finalizados.length}</b></div>
+    <div class="kpi"><span>Em andamento agora</span><b>${abertos.length}</b></div>
+    <div class="kpi"><span>Atrasados (+7 dias úteis)</span><b style="color:${atrasados.length?'var(--red)':'inherit'}">${atrasados.length}</b></div>
+    <div class="kpi"><span>Passaram da meta (5 dias úteis)</span><b style="color:${foraMeta.length?'#b26a00':'inherit'}">${foraMeta.length}</b></div>
+  </div>
+  <div class="rgrid">
+    <div class="rcard" style="grid-column:1/-1">${cab('🔴 Atrasados', atrasados.length, 'red', 'Mais de 7 dias úteis desde o pedido · quando o dentista marcou prazo, vale o prazo dele · "nesta etapa há" ajuda a ver se empacou no dentista' + (ehHoje?'':' · situação de agora'))}${tabPrazo(atrasados)}</div>
+    <div class="rcard" style="grid-column:1/-1">${cab('🟡 Passaram da meta de 5 dias úteis', foraMeta.length, 'amb', 'Entre 5 e 7 dias úteis (ou prazo do dentista vence hoje) — ainda dá para entregar sem atrasar')}${tabPrazo(foraMeta)}</div>
+    <div class="rcard">${cab('⏰ Vencem amanhã', venceAmanha.length, 'amb', 'Prioridade para amanhã')}${tabPrazo(venceAmanha)}</div>
+    <div class="rcard" style="grid-column:1/-1">${cab('⏸ Esperando o dentista', esperando.length, 'amb', 'Em etapas de aguardar autorização ou pagamento — não contam como atraso da EXACT, mas vale cobrar o dentista')}${tabPrazo(esperando)}</div>
+    <div class="rcard">${cab('📎 Arquivos novos não vistos', novosArq.length, 'red', 'Dentista mandou arquivo depois do pedido e ninguém marcou como visto')}${tabSimples(novosArq)}</div>
+    <div class="rcard">${cab('💬 Sem confirmação ao dentista', semConf.length, 'amb', 'Pedidos dos últimos 7 dias ainda sem a mensagem de confirmação')}${tabSimples(semConf)}</div>
+    <div class="rcard">${cab('💰 Particular sem valor confirmado', semValor.length, 'amb', 'Casos de consultório particular em andamento')}${tabSimples(semValor)}</div>
+    <div class="rcard"><h4>📥 Entraram no dia (${entraram.length})</h4><p class="sub">Novos pedidos</p>
+      ${entraram.length ? `<ul class="rd-lista">${entraram.map(c => { const k = info(c.id); return li(c.id, `<b>${esc(c.paciente)}</b> — ${esc(c.servico)} <span>· Dr(a). ${esc(c.dentista)} · ${new Date(c.criadoEm).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}${k.confirmadoEm?' · ✅ confirmado':''}</span>`); }).join('')}</ul>` : '<p class="muted">Nenhum pedido no dia.</p>'}</div>
+    <div class="rcard"><h4>✅ Finalizados / entregues no dia (${finalizados.length})</h4><p class="sub">Entraram em coluna de entregue ou finalizado</p>
+      ${finalizados.length ? `<ul class="rd-lista">${finalizados.map(h => { const c = info(h.casoId); return li(h.casoId, `<b>${esc(c.paciente||h.casoId)}</b> — ${esc(c.servico||'')} <span>· ${esc(h.paraQuadro)} › ${esc(h.paraColuna)} · por ${esc(h.usuario)}</span>`); }).join('')}</ul>` : '<p class="muted">Nenhum finalizado no dia.</p>'}</div>
+    <div class="rcard"><h4>🔄 O que andou no dia (${movsDia.length} movimentações)</h4><p class="sub">Mudanças de etapa, na ordem em que aconteceram</p>
+      ${movsDia.length ? `<ul class="rd-lista" style="max-height:360px;overflow:auto">${movsDia.map(h => { const c = info(h.casoId); return li(h.casoId, `<b>${esc(c.paciente||h.casoId)}</b>: ${esc(h.deColuna)} → ${esc(h.paraColuna)} <span>· ${esc(h.usuario)} · ${new Date(h.quando).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</span>`); }).join('')}</ul>` : '<p class="muted">Nenhuma movimentação no dia.</p>'}</div>
+    <div class="rcard"><h4>👥 Equipe no dia</h4><p class="sub">Ações registradas por pessoa</p>
+      ${Object.keys(pessoas).length ? `<table class="tbl"><tr><th>Pessoa</th><th>Moveu</th><th>Comentou</th><th>Total de ações</th></tr>${Object.entries(pessoas).sort((a,b)=>b[1].total-a[1].total).map(([p,m]) => `<tr><td><b>${esc(p)}</b></td><td>${m.Moveu||''}</td><td>${m.Comentou||''}</td><td><b>${m.total}</b></td></tr>`).join('')}</table>` : '<p class="muted">Nenhuma ação registrada no dia.</p>'}</div>
+  </div>`;
+
+  $('#rd-dia').onchange = () => { RF.dia = $('#rd-dia').value || hojeISO(); renderRel(); };
+  $('#rd-hoje').onclick = () => { RF.dia = hojeISO(); renderRel(); };
+  $('#rd-imp').onclick = () => window.print();
+  $('#rd-wa').onclick = async () => { try { await navigator.clipboard.writeText(RF._txt); toast('Resumo copiado — é só colar no WhatsApp'); } catch(e){ prompt('Copie o resumo:', RF._txt); } };
+  $('#reports').querySelectorAll('tr.click, .rd-lista li').forEach(el => el.onclick = () => abrirCaso(el.dataset.id));
 }
 
 function barras(titulo, sub, pares, fmt = v => v, quente = false){
