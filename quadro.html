@@ -226,6 +226,17 @@ body.arrastando,body.arrastando *{cursor:grabbing!important}
 .rd-lista li{padding:6px 0;border-bottom:1px solid #eef2f5;cursor:pointer}
 .rd-lista li:last-child{border:0}.rd-lista li span{color:var(--mut)}
 .naoadm #b-rel{display:none!important}
+.forn #b-etq,.forn #m-etq{display:none!important}
+#b-etq .n{background:#e5306f;color:#fff;border-radius:9px;padding:0 6px;font-size:11px;margin-left:4px}
+.etq-box{max-width:760px;padding-bottom:16px}.etq-box .mhead{margin-bottom:4px}.etq-box .mhead>div{flex:1}.etq-box .etq-ferr,.etq-box .etq-lista,.etq-box .etq-rod{margin-left:20px;margin-right:20px}
+.etq-ferr{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.etq-ferr input,.etq-ferr select{flex:1;min-width:160px}
+.etq-lista{max-height:52vh;overflow:auto;border:1px solid #e3e8ef;border-radius:10px}
+.etq-lista label{display:grid;grid-template-columns:22px 92px 1fr auto;gap:8px;align-items:center;padding:7px 10px;border-bottom:1px solid #eef2f5;cursor:pointer;font-size:13px}
+.etq-lista label:hover{background:#f5f8fc}.etq-lista label.on{background:#eaf2ff}
+.etq-lista label span.q{color:var(--mut);font-size:12px;text-align:right}
+.etq-rod{display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+.etq-rod .muted{margin-right:auto}
 @media print{.top,.tabs,.rmodo,.rd-acoes,#b-arqv{display:none!important}#app{background:#fff!important}#reports{overflow:visible}.rcard{box-shadow:none;border:1px solid #ddd;break-inside:avoid}}
 .rcard h4{margin:0 0 4px;font-size:14px}
 .rcard .sub{margin:0 0 10px;font-size:12px;color:var(--mut)}
@@ -405,6 +416,7 @@ details.serv label input{width:auto}
     <button class="btn on" id="b-quadro">Quadros</button>
     <button class="btn" id="b-rel">Relatórios</button>
     <button class="btn" id="b-arqv">Arquivados</button>
+    <button class="btn" id="b-etq" title="Etiquetas de controle para impressão">🖨<span class="n" id="etq-n" hidden></span></button>
     <span class="sp"></span>
     <button class="btn sm" id="b-atual" title="Atualizar">Atualizar</button>
     <span class="user" id="u-nome"></span>
@@ -597,7 +609,7 @@ async function carregar(silencioso){
   if (!quadrosTrabalho().some(q => q.nome === S.atual)) S.atual = (quadrosTrabalho()[0]||{}).nome;
   const n = naEntrada().length;
   S.carregado = true;
-  document.body.classList.toggle('forn', ehFornecedor()); document.body.classList.toggle('naoadm', S.perfil !== 'admin'); if (S.perfil !== 'admin' && S.view === 'rel') S.view = 'entrada'; document.body.classList.toggle('leitura', ehLeitura());
+  try { etqSalvar(); } catch(e){} document.body.classList.toggle('forn', ehFornecedor()); document.body.classList.toggle('naoadm', S.perfil !== 'admin'); if (S.perfil !== 'admin' && S.view === 'rel') S.view = 'entrada'; document.body.classList.toggle('leitura', ehLeitura());
   if (antes === null) S.view = ehFornecedor() ? 'quadro' : 'entrada';   // ao abrir, começa pela Entrada de casos (fornecedor: no quadro dele)
   if (silencioso && antes !== null && n > antes) toast(`${n - antes} caso(s) novo(s) chegaram na Entrada`, false, 'Ver', () => { S.view = 'entrada'; render(); });
   document.title = (n ? `(${n}) ` : '') + 'Exact · Quadro de Casos';
@@ -1182,6 +1194,7 @@ function abrirCaso(id){
         ${arquivado ? '' : `<span id="m-conf" class="m-conf">${confirmaHTML(c, true)}</span>`}
         ${c.dentistaWhats?`<a class="btn wa" href="${esc(linkWhats(c))}" target="_blank" rel="noopener">Avisar dentista</a>`:''}
         ${link?`<button class="btn" id="m-copiar">Copiar link do dentista</button>`:''}
+        ${arquivado ? '' : `<button class="btn" id="m-etq">${ETQ.fila.includes(c.id) ? '✓ Na fila de etiquetas' : '🖨 Etiqueta'}</button>`}
         ${arquivado ? `<span class="aq-tag">Caso arquivado</span><button class="btn pri" id="m-reativar">Voltar ao quadro</button>` : `<button class="btn danger" id="m-arq">Arquivar</button>`}
       </div>
       <div class="sec"><h4>Mover caso</h4>
@@ -1248,6 +1261,7 @@ function abrirCaso(id){
       toast(r.mudancas ? 'Solicitação atualizada' : 'Nada foi alterado'); detalhe(c);
     } catch(e){ toast(e.message, true); }
   };
+  if ($('#m-etq')) $('#m-etq').onclick = () => { etqAlternar(c.id); $('#m-etq').textContent = ETQ.fila.includes(c.id) ? '✓ Na fila de etiquetas' : '🖨 Etiqueta'; toast(ETQ.fila.includes(c.id) ? `Etiqueta adicionada (${ETQ.fila.length} na fila)` : 'Etiqueta removida da fila', false, 'Imprimir agora', abrirEtiquetas); };
   if (link) $('#m-copiar').onclick = async () => { try{ await navigator.clipboard.writeText(link); toast('Link copiado'); }catch(e){ prompt('Copie o link:', link); } };
   const mc = $('#m-conf'); if (mc) mc.onclick = e => { if (e.target.closest('[data-confirma]')) marcarConfirmado(c.id); };
   if (arquivado) {
@@ -1385,10 +1399,76 @@ async function detalhe(c){
 function fecharModal(){
   const m = $('#modal'); if (m.hidden) return;
   m.classList.add('saindo');
-  setTimeout(() => { m.hidden = true; m.classList.remove('saindo'); $('#mbox').innerHTML = ''; }, 160);
+  setTimeout(() => { m.hidden = true; m.classList.remove('saindo'); $('#mbox').innerHTML = ''; $('#mbox').classList.remove('etq-box'); }, 160);
 }
 $('#modal').addEventListener('click', e => { if (e.target.id==='modal' || e.target.closest('[data-fechar]')) fecharModal(); });
 document.addEventListener('keydown', e => { if (e.key==='Escape' && !$('#modal').hidden) fecharModal(); });
+
+/* ===== ETIQUETAS DE CONTROLE (10 × 7 cm, 8 por folha A4) ===== */
+const ETQ = { fila: (() => { try { return JSON.parse(localStorage.getItem('exq-etq') || '[]'); } catch(e){ return []; } })(), busca:'', quadro:'' };
+const ENTREGA_POR = 'Saymon';
+function etqSalvar(){ ETQ.fila = ETQ.fila.filter(id => S.casos.some(c => c.id === id)); try { localStorage.setItem('exq-etq', JSON.stringify(ETQ.fila)); } catch(e){} const n = $('#etq-n'); if (n) { n.hidden = !ETQ.fila.length; n.textContent = ETQ.fila.length; } }
+function etqAlternar(id){ const i = ETQ.fila.indexOf(id); if (i >= 0) ETQ.fila.splice(i, 1); else ETQ.fila.push(id); etqSalvar(); }
+function etqHTML(c, logo){
+  const hoje = new Date().toLocaleDateString('pt-BR');
+  const lab = ehEntrada(c.quadro) ? '—' : c.quadro;
+  const det = [c.dentes && `Dentes ${c.dentes}`, c.cor && `Cor ${c.cor}`, c.material].filter(Boolean).join(' · ');
+  return `<div class="etq">
+    <div class="cab"><img src="${esc(logo)}"><div class="os"><b>${esc(c.id)}</b><span>Saída: ${hoje}</span></div></div>
+    <div class="lab"><span>→ ${esc(lab)}</span>${c.prazo ? `<small>Prazo: ${esc(fmtD(c.prazo).slice(0,5))}</small>` : ''}</div>
+    <div class="l"><i>Paciente</i><b>${esc(c.paciente)}</b></div>
+    <div class="l"><i>Dentista</i><span>Dr(a). ${esc(c.dentista)}</span></div>
+    <div class="l"><i>Serviço</i><span class="sv">${esc(servicosDe(c).join('; '))}</span></div>
+    ${det ? `<div class="det">${esc(det)}</div>` : ''}
+    <div class="obs"><i>Observações</i>${esc(c.observacoes || '') || '&nbsp;'}</div>
+    <div class="ass"><span>Entregue por: <b>${ENTREGA_POR}</b></span><span>Recebido por / data</span></div>
+  </div>`;
+}
+function imprimirEtiquetas(ids){
+  const casos = ids.map(id => S.casos.find(c => c.id === id)).filter(Boolean); if (!casos.length) return;
+  const logo = new URL(($('.logo')||{}).src || 'logo-exact.png', location.href).href;
+  const css = `@page{size:A4;margin:8mm 5mm}*{box-sizing:border-box}body{margin:0;font-family:Montserrat,Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .fl{display:grid;grid-template-columns:100mm 100mm;grid-auto-rows:70mm;width:200mm;margin:0 auto;page-break-after:always}.fl:last-child{page-break-after:auto}
+  .etq{width:100mm;height:70mm;border:1px dashed #9aa6b5;padding:4mm 4.5mm;display:flex;flex-direction:column;gap:1.5mm;color:#0f2340;font-size:8.5pt;line-height:1.25;overflow:hidden}
+  .cab{display:flex;align-items:center;justify-content:space-between;border-bottom:1.5px solid #1c4682;padding-bottom:1.5mm}.cab img{height:7mm}
+  .os{text-align:right}.os b{display:block;font-size:11pt}.os span{font-size:7pt;color:#5f7282}
+  .lab{background:#1c4682;color:#fff;border-radius:1.5mm;padding:1.2mm 2.5mm;font-weight:700;font-size:9pt;display:flex;justify-content:space-between;gap:2mm}.lab span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.lab small{font-weight:500;opacity:.85;white-space:nowrap}
+  .l{display:grid;grid-template-columns:17mm 1fr;gap:1mm}.l i{font-style:normal;color:#5f7282;font-size:7pt;text-transform:uppercase;padding-top:.4mm}
+  .l b,.l span{overflow:hidden;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical}.l .sv{-webkit-line-clamp:2}
+  .det{font-size:7.5pt;color:#33475e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .obs{border:1px solid #cfd8e3;border-radius:1.2mm;padding:1.2mm 2mm;font-size:7.5pt;flex:1;overflow:hidden;min-height:8mm}.obs i{font-style:normal;color:#5f7282;font-size:6.5pt;text-transform:uppercase;display:block}
+  .ass{display:flex;gap:4mm;font-size:6.5pt;color:#5f7282}.ass span{flex:1;border-top:1px solid #9aa6b5;padding-top:.6mm}.ass b{color:#0f2340}`;
+  const folhas = []; for (let i = 0; i < casos.length; i += 8) folhas.push(`<div class="fl">${casos.slice(i, i+8).map(c => etqHTML(c, logo)).join('')}</div>`);
+  const doc = `<!doctype html><html><head><meta charset="utf-8"><title>Etiquetas EXACT</title><style>${css}</style></head><body>${folhas.join('')}</body></html>`;
+  let f = $('#etq-frame'); if (f) f.remove();
+  f = document.createElement('iframe'); f.id = 'etq-frame'; f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+  document.body.appendChild(f);
+  f.onload = () => setTimeout(() => { f.contentWindow.focus(); f.contentWindow.print(); }, 300);
+  f.srcdoc = doc;
+}
+function abrirEtiquetas(){
+  etqSalvar();
+  const lista = () => S.casos.filter(c => c.status === 'ativo' && (!ETQ.quadro || c.quadro === ETQ.quadro) && (!ETQ.busca || norm(`${c.id} ${c.paciente} ${c.dentista}`).includes(norm(ETQ.busca))))
+    .sort((a,b) => (ETQ.fila.includes(b.id) - ETQ.fila.includes(a.id)) || (a.colunaDesde < b.colunaDesde ? 1 : -1));
+  const desenhar = () => {
+    const ls = lista(), n = ETQ.fila.length, fls = Math.ceil(n / 8);
+    $('#etq-l').innerHTML = ls.length ? ls.slice(0, 300).map(c => `<label class="${ETQ.fila.includes(c.id)?'on':''}"><input type="checkbox" data-id="${esc(c.id)}" ${ETQ.fila.includes(c.id)?'checked':''}><span>${esc(c.id)}</span><span><b>${esc(c.paciente)}</b> · ${esc(c.dentista)}</span><span class="q">${esc(ehEntrada(c.quadro) ? 'Entrada' : c.quadro)}</span></label>`).join('') : '<p class="muted" style="padding:12px">Nenhum caso encontrado.</p>';
+    $('#etq-info').textContent = n ? `${n} etiqueta(s) selecionada(s) · ${fls} folha(s) A4` : 'Nenhuma etiqueta selecionada';
+    $('#etq-imp').disabled = !n; $('#etq-imp').textContent = n ? `🖨 Imprimir ${n} etiqueta(s)` : '🖨 Imprimir';
+    $('#etq-l').querySelectorAll('input').forEach(i => i.onchange = () => { etqAlternar(i.dataset.id); desenhar(); });
+  };
+  $('#mbox').innerHTML = `<div class="mhead"><div><h2 style="margin:0">🖨 Etiquetas de controle</h2><div class="os">Marque os casos que vão sair · 8 etiquetas de 10 × 7 cm por folha A4, com linha para recortar</div></div><button class="x" data-fechar>×</button></div>
+    <div class="etq-ferr"><input id="etq-b" type="search" placeholder="Buscar paciente, dentista ou OS…" value="${esc(ETQ.busca)}"><select id="etq-q"><option value="">Todos os quadros</option>${S.quadros.map(q => `<option ${q.nome===ETQ.quadro?'selected':''}>${esc(q.nome)}</option>`).join('')}</select></div>
+    <div class="etq-lista" id="etq-l"></div>
+    <div class="etq-rod"><span class="muted" id="etq-info"></span><button class="btn" id="etq-limpar">Limpar seleção</button><button class="btn pri" id="etq-imp">🖨 Imprimir</button></div>`;
+  $('#mbox').classList.add('etq-box'); $('#modal').hidden = false;
+  $('#etq-b').oninput = () => { ETQ.busca = $('#etq-b').value; desenhar(); };
+  $('#etq-q').onchange = () => { ETQ.quadro = $('#etq-q').value; desenhar(); };
+  $('#etq-limpar').onclick = () => { ETQ.fila = []; etqSalvar(); desenhar(); };
+  $('#etq-imp').onclick = () => imprimirEtiquetas(ETQ.fila);
+  desenhar(); $('#etq-b').focus();
+}
+$('#b-etq').onclick = abrirEtiquetas;
 
 /* ===== RELATÓRIOS ===== */
 const RF = {de:'', ate:'', quadro:'', servico:'', pessoa:'', modo:'dia', dia:''};
