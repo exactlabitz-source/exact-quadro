@@ -227,7 +227,9 @@ body.arrastando,body.arrastando *{cursor:grabbing!important}
 .rd-lista li:last-child{border:0}.rd-lista li span{color:var(--mut)}
 .naoadm #b-rel{display:none!important}
 .forn #b-etq,.forn #m-etq{display:none!important}
-#b-rec,#rec-aviso{display:none}.leitura #b-rec{display:inline-flex}.leitura #rec-aviso.on{display:flex}
+#rec-aviso{display:none}.forn:not(.leitura) #b-rec{display:none!important}
+.rec-hoje{display:inline-block;background:#e5306f;color:#fff;border-radius:6px;font-size:10.5px;font-weight:800;padding:1px 6px;margin-left:6px}
+.rec-lista label.hoje{background:#fff7e6}.rec-lista label.hoje.on{background:#eaf2ff}
 #b-rec .n{background:#f0a400;color:#3a2600;border-radius:9px;padding:0 7px;font-size:11px;margin-left:6px;font-weight:800}
 #rec-aviso{align-items:center;gap:12px;flex-wrap:wrap;background:#fff4d6;color:#6b4500;padding:10px 18px;font-weight:600;font-size:14px;border-bottom:1px solid #f0d58a}
 #rec-aviso .btn{margin-left:auto}
@@ -428,14 +430,13 @@ details.serv label input{width:auto}
     <button class="btn on" id="b-quadro">Quadros</button>
     <button class="btn" id="b-rel">Relatórios</button>
     <button class="btn" id="b-arqv">Arquivados</button>
-    <button class="btn" id="b-rec" title="Trabalhos enviados ao IOA">📦 Recebimentos<span class="n" id="rec-n" hidden></span></button>
     <button class="btn" id="b-etq" title="Etiquetas de controle para impressão">🖨<span class="n" id="etq-n" hidden></span></button>
+    <button class="btn" id="b-rec" title="Pacientes da pós-graduação: o IOA registra o que recebeu">📦 Controle entregas IOA<span class="n" id="rec-n" hidden></span></button>
     <span class="sp"></span>
     <button class="btn sm" id="b-atual" title="Atualizar">Atualizar</button>
     <span class="user" id="u-nome"></span>
     <button class="btn sm" id="b-sair">Sair</button>
   </div>
-  <div id="rec-aviso"><span id="rec-aviso-t"></span><button class="btn pri" id="rec-aviso-b">Conferir e confirmar</button></div>
   <div id="demo" hidden>Modo demonstração: dados fictícios, nada é salvo. Cole a URL do Apps Script em <code>API_URL</code> para usar de verdade.</div>
   <nav class="tabs" id="tabs"></nav>
   <main id="board"></main>
@@ -1161,7 +1162,7 @@ function abrirCaso(id){
   <div class="mhead"><div>
       <div class="os">${esc(c.id)} · entrou em ${fmtDH(c.criadoEm)}</div>
       <h2>${esc(c.paciente)}</h2>
-      ${c.saidaEm ? `<div style="margin-top:6px;font-size:12.5px">${c.recebidoEm ? `<span class="ioa-tag ok">✓ Recebido no IOA por ${esc(c.recebidoPor)} · ${fmtDH(c.recebidoEm)}</span>` : `<span class="ioa-tag cam">🚚 A caminho do IOA</span>`} <span class="muted">saiu da EXACT ${fmtDH(c.saidaEm)}${c.saidaPor?' · '+esc(c.saidaPor):''}</span></div>` : ''}
+      ${c.saidaEm ? `<div style="margin-top:6px;font-size:12.5px">${c.recebidoEm ? `<span class="ioa-tag ok">✓ Entregue no IOA · recebido por ${esc(c.recebidoPor)} · ${fmtDH(c.recebidoEm)}</span>` : `<span class="ioa-tag cam">🚚 Saiu para o IOA</span>`} <span class="muted">saiu da EXACT ${fmtDH(c.saidaEm)}${c.saidaPor?' · '+esc(c.saidaPor):''}</span></div>` : ''}
       <div style="margin-top:6px"><span class="chip">${esc(c.quadro)} › ${esc(c.coluna)}</span> <span class="muted" style="font-size:12px">há ${dias(c.colunaDesde)} dia(s) nesta coluna</span></div>
     </div><button class="x" data-fechar aria-label="Fechar">×</button></div>
   <div class="mbody">
@@ -1474,43 +1475,49 @@ async function registrarSaida(todos){   // imprimir a etiqueta = o trabalho saiu
 }
 
 /* ===== RECEBIMENTOS (conta IOA confirma o que chegou) ===== */
-const aCaminho = () => S.casos.filter(c => c.status === 'ativo' && c.saidaEm && !c.recebidoEm).sort((a,b) => a.saidaEm < b.saidaEm ? -1 : 1);
+const aCaminho = () => S.casos.filter(c => c.status === 'ativo' && c.saidaEm && !c.recebidoEm);   // etiqueta impressa e ainda não registrada
+const saiuHoje = c => c.saidaEm && diaLocal(c.saidaEm) === hojeISO();
+const pendentesIOA = () => S.casos.filter(c => c.status === 'ativo' && vaiProIOA(c) && !c.recebidoEm && !ehEntrada(c.quadro) && !/externo/i.test(c.quadro))   // mesmos quadros que a conta IOA enxerga
+  .sort((a,b) => (saiuHoje(b) - saiuHoje(a)) || ((b.saidaEm||'') > (a.saidaEm||'') ? 1 : (b.saidaEm||'') < (a.saidaEm||'') ? -1 : 0) || (a.paciente||'').localeCompare(b.paciente||''));
 function ioaTagHTML(c){
   if (!c.saidaEm) return '';
-  return c.recebidoEm ? `<div class="ioa-tag ok" title="Recebido no IOA por ${esc(c.recebidoPor)}">✓ Recebido no IOA · ${esc(fmtD(c.recebidoEm.slice(0,10)).slice(0,5))}</div>` : `<div class="ioa-tag cam">🚚 A caminho do IOA</div>`;
+  return c.recebidoEm ? `<div class="ioa-tag ok" title="Recebido no IOA por ${esc(c.recebidoPor)}">✓ Entregue no IOA · ${esc(fmtD(c.recebidoEm.slice(0,10)).slice(0,5))}</div>` : `<div class="ioa-tag cam">🚚 Saiu para o IOA</div>`;
 }
 function atualizarRec(){
   const n = aCaminho().length;
   $('#rec-n').hidden = !n; $('#rec-n').textContent = n;
-  $('#rec-aviso').classList.toggle('on', n > 0);
-  $('#rec-aviso-t').textContent = n === 1 ? '📦 1 trabalho está a caminho do IOA. Quando chegar, confirme o recebimento.' : `📦 ${n} trabalhos estão a caminho do IOA. Quando chegarem, confirme o recebimento.`;
+
 }
 function abrirRecebimentos(){
-  const sel = new Set(); let busca = '';
+  const sel = new Set(); let busca = '', fq = '', buscaP = '';
   const desenhar = () => {
-    const pend = aCaminho();
+    const pend = pendentesIOA().filter(c => (!fq || c.quadro === fq) && (!buscaP || norm(`${c.id} ${c.paciente} ${c.dentista}`).includes(norm(buscaP))));
     const rec = S.casos.filter(c => c.recebidoEm && (!busca || norm(`${c.id} ${c.paciente} ${c.dentista} ${c.recebidoPor}`).includes(norm(busca)))).sort((a,b) => a.recebidoEm < b.recebidoEm ? 1 : -1).slice(0, 60);
     $('#rec-nA').textContent = pend.length;
-    $('#rec-l').innerHTML = pend.length ? pend.map(c => `<label class="${sel.has(c.id)?'on':''}"><input type="checkbox" data-id="${esc(c.id)}" ${sel.has(c.id)?'checked':''}><span>${esc(c.id)}</span><span><b>${esc(c.paciente)}</b> · ${esc(servicosDe(c).join('; '))}<br><span class="muted">Dr(a). ${esc(c.dentista)} · saiu da EXACT ${fmtDH(c.saidaEm)}</span></span><span class="q">${esc(c.quadro)}</span></label>`).join('') : '<p class="muted" style="padding:12px">Nada pendente. Tudo que saiu da EXACT já foi recebido. 👍</p>';
+    $('#rec-l').innerHTML = pend.length ? pend.map(c => `<label class="${sel.has(c.id)?'on':''} ${saiuHoje(c)?'hoje':''}"><input type="checkbox" data-id="${esc(c.id)}" ${sel.has(c.id)?'checked':''}><span>${esc(c.id)}</span><span><b>${esc(c.paciente)}</b>${saiuHoje(c)?'<i class="rec-hoje">saiu hoje</i>':''} · ${esc(servicosDe(c).join('; '))}<br><span class="muted">Dr(a). ${esc(c.dentista)}${c.saidaEm ? ` · etiqueta impressa ${fmtDH(c.saidaEm)}` : ` · ${esc(c.coluna)}`}</span></span><span class="q">${esc(c.quadro)}</span></label>`).join('') : '<p class="muted" style="padding:12px">Nenhum paciente da pós-graduação pendente. 👍</p>';
     $('#rec-ok').innerHTML = rec.length ? rec.map(c => `<div><span style="color:#17663f">✓</span><span>${esc(c.id)}</span><span><b>${esc(c.paciente)}</b> · ${esc(c.quadro)}</span><span class="q">por ${esc(c.recebidoPor)} · ${fmtDH(c.recebidoEm)}</span></div>`).join('') : '<p class="muted" style="padding:12px">Nenhum recebimento ainda.</p>';
-    $('#rec-todos').textContent = pend.length && sel.size === pend.length ? 'Desmarcar todos' : 'Marcar todos';
+    const hj = pend.filter(saiuHoje); $('#rec-todos').hidden = !hj.length; $('#rec-todos').textContent = hj.length && hj.every(c => sel.has(c.id)) ? 'Desmarcar os de hoje' : `Marcar os que saíram hoje (${hj.length})`;
+    $('#rec-conf').textContent = sel.size ? `✓ Registrar entrega (${sel.size})` : '✓ Registrar entrega';
     $('#rec-l').querySelectorAll('input').forEach(i => i.onchange = () => { i.checked ? sel.add(i.dataset.id) : sel.delete(i.dataset.id); $('#rec-erro').textContent = ''; desenhar(); });
   };
   let nomeSalvo = ''; try { nomeSalvo = localStorage.getItem('exq-recebedor') || ''; } catch(e){}
-  $('#mbox').innerHTML = `<div class="mhead"><div><h2 style="margin:0">📦 Recebimentos do IOA</h2><div class="os">Marque os trabalhos que chegaram e escreva o nome de quem está recebendo</div></div><button class="x" data-fechar>×</button></div>
-    <div class="rec-sub">A caminho do IOA <b id="rec-nA"></b><button class="btn sm" id="rec-todos" style="margin-left:auto">Marcar todos</button></div>
+  $('#mbox').innerHTML = `<div class="mhead"><div><h2 style="margin:0">📦 Controle entregas IOA</h2><div class="os">Pacientes da pós-graduação · quando o Saymon chegar, confira, marque os que foram entregues e registre com o seu nome</div></div><button class="x" data-fechar>×</button></div>
+    <div class="etq-ferr" style="margin:10px 20px 0"><input id="rec-bp" type="search" placeholder="Buscar paciente, dentista ou OS…"><select id="rec-q"><option value="">Todos os quadros</option>${S.quadros.filter(q => S.casos.some(c => c.quadro === q.nome && vaiProIOA(c))).map(q => `<option>${esc(q.nome)}</option>`).join('')}</select></div>
+    <div class="rec-sub">A receber <b id="rec-nA"></b><button class="btn sm" id="rec-todos" style="margin-left:auto">Marcar os que saíram hoje</button></div>
     <div class="etq-lista rec-lista" id="rec-l" style="margin:0 20px"></div>
-    <div class="rec-conf"><input id="rec-nome" placeholder="Seu nome (quem está recebendo)" value="${esc(nomeSalvo)}"><button class="btn pri" id="rec-conf">✓ Confirmar recebimento</button></div>
+    <div class="rec-conf"><input id="rec-nome" placeholder="Seu nome (quem está recebendo)" value="${esc(nomeSalvo)}"><button class="btn pri" id="rec-conf">✓ Registrar entrega</button></div>
     <div id="rec-erro" style="color:var(--red);font-size:13px;margin:4px 20px 0;min-height:18px"></div>
-    <div class="rec-sub">Recebidos <input id="rec-b" type="search" placeholder="Buscar paciente, dentista, OS…" style="margin-left:auto;max-width:260px;font-weight:400"></div>
+    <div class="rec-sub">Entregues no IOA <input id="rec-b" type="search" placeholder="Buscar paciente, dentista, OS…" style="margin-left:auto;max-width:260px;font-weight:400"></div>
     <div class="etq-lista rec-ok" id="rec-ok" style="margin:0 20px"></div>`;
   $('#mbox').classList.add('etq-box'); $('#modal').hidden = false;
-  $('#rec-todos').onclick = () => { const p = aCaminho(); if (sel.size === p.length) sel.clear(); else p.forEach(c => sel.add(c.id)); desenhar(); };
+  $('#rec-todos').onclick = () => { const hj = pendentesIOA().filter(saiuHoje); if (hj.every(c => sel.has(c.id))) hj.forEach(c => sel.delete(c.id)); else hj.forEach(c => sel.add(c.id)); desenhar(); };
+  $('#rec-bp').oninput = () => { buscaP = $('#rec-bp').value; desenhar(); };
+  $('#rec-q').onchange = () => { fq = $('#rec-q').value; desenhar(); };
   $('#rec-b').oninput = () => { busca = $('#rec-b').value; desenhar(); };
   $('#rec-nome').oninput = () => { $('#rec-erro').textContent = ''; };
   $('#rec-conf').onclick = async () => {
     const quem = $('#rec-nome').value.trim();
-    if (!sel.size) { $('#rec-erro').textContent = 'Marque pelo menos um trabalho que chegou.'; return; }
+    if (!sel.size) { $('#rec-erro').textContent = 'Marque pelo menos um paciente que foi entregue.'; return; }
     if (!quem) { $('#rec-erro').textContent = 'Escreva o nome de quem está recebendo.'; $('#rec-nome').focus(); return; }
     try { localStorage.setItem('exq-recebedor', quem); } catch(e){}
     const ids = [...sel]; $('#rec-conf').disabled = true;
@@ -1518,14 +1525,14 @@ function abrirRecebimentos(){
       await api('receber', {ids, quem});
       const agora = new Date().toISOString();
       ids.forEach(id => { const c = S.casos.find(x => x.id === id); if (c) { c.recebidoEm = agora; c.recebidoPor = quem; } });
-      sel.clear(); toast(ids.length === 1 ? 'Recebimento confirmado' : `${ids.length} recebimentos confirmados`);
+      sel.clear(); toast(ids.length === 1 ? 'Entrega registrada' : `${ids.length} entregas registradas`);
       atualizarRec(); if (S.view === 'quadro') renderBoard(); desenhar();
     } catch(e){ $('#rec-erro').textContent = e.message; }
     $('#rec-conf').disabled = false;
   };
   desenhar();
 }
-$('#b-rec').onclick = abrirRecebimentos; $('#rec-aviso-b').onclick = abrirRecebimentos;
+$('#b-rec').onclick = abrirRecebimentos;
 function abrirEtiquetas(){
   etqSalvar();
   const lista = () => S.casos.filter(c => c.status === 'ativo' && (!ETQ.quadro || c.quadro === ETQ.quadro) && (!ETQ.busca || norm(`${c.id} ${c.paciente} ${c.dentista}`).includes(norm(ETQ.busca))))
@@ -1838,8 +1845,8 @@ function gerarDemo(){
     c.servico = combos[i % combos.length]; if (/SmileDesign/.test(c.servico)) c.dentes = '13, 12, 11, 21, 22, 23';
     if (i % 4 === 0) { const e = estimarValor(c); e.desconto = i % 8 === 0 ? 30 : 0; delete e.estimado; e.editadoPor = 'Ana Keila'; e.editadoEm = new Date().toISOString(); c.valor = JSON.stringify(e); } });
   ['Saymon','Ana Keila','Tiago','Brenda'].forEach((nome, k) => [0,1].forEach(j => { const c = casos[casos.length - 1 - k*2 - j]; if (!c || c.quadro === 'Entrada dos Casos') return; c.status = 'arquivado'; c.arquivadoEm = new Date(Date.now() - (k*9 + j*4 + 2) * 864e5).toISOString(); c.arquivadoPor = nome; }));
-  { const fora = casos.filter(c => !/externo|entrada/i.test(c.quadro)); const h = Date.now();
-    fora.slice(0, 5).forEach((c, k) => Object.assign(c, {saidaEm:new Date(h - (k+1)*3.6e6*3).toISOString(), saidaPor:'Saymon'}));
+  { const fora = casos.filter(c => !/externo|entrada/i.test(c.quadro) && origemTipo(c) === 'pos'); const h = Date.now();
+    fora.slice(0, 3).forEach((c, k) => Object.assign(c, {saidaEm:new Date(h - (k+1)*3.6e6).toISOString(), saidaPor:'Saymon'}));
     fora.slice(5, 9).forEach((c, k) => Object.assign(c, {saidaEm:new Date(h - (k+2)*8.64e7).toISOString(), saidaPor:'Saymon', recebidoEm:new Date(h - (k+2)*8.64e7 + 3.6e6*2).toISOString(), recebidoPor:['Camila','Recepção IOA'][k%2]})); }
   D = {quadros, casos, hist, coms, grupos, etiquetas, equipe};
 }
