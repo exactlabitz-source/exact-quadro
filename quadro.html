@@ -227,6 +227,18 @@ body.arrastando,body.arrastando *{cursor:grabbing!important}
 .rd-lista li:last-child{border:0}.rd-lista li span{color:var(--mut)}
 .naoadm #b-rel{display:none!important}
 .forn #b-etq,.forn #m-etq{display:none!important}
+#b-rec,#rec-aviso{display:none}.leitura #b-rec{display:inline-flex}.leitura #rec-aviso.on{display:flex}
+#b-rec .n{background:#f0a400;color:#3a2600;border-radius:9px;padding:0 7px;font-size:11px;margin-left:6px;font-weight:800}
+#rec-aviso{align-items:center;gap:12px;flex-wrap:wrap;background:#fff4d6;color:#6b4500;padding:10px 18px;font-weight:600;font-size:14px;border-bottom:1px solid #f0d58a}
+#rec-aviso .btn{margin-left:auto}
+.ioa-tag{display:inline-block;font-size:10.5px;font-weight:800;border-radius:6px;padding:2px 7px;margin:2px 0 4px}
+.ioa-tag.cam{background:#fff1d6;color:#8a5a00}.ioa-tag.ok{background:#dff3e8;color:#17663f}
+.rec-sub{font-weight:800;font-size:13px;margin:14px 20px 6px;display:flex;align-items:center;gap:8px}
+.rec-sub b{background:#fff1d6;color:#8a5a00;border-radius:9px;padding:0 8px;font-size:12px}
+.rec-conf{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 20px 0}
+.rec-conf input{flex:1;min-width:200px}
+.rec-lista label .q,.rec-ok .q{color:var(--mut);font-size:12px;text-align:right}
+.rec-ok div{display:grid;grid-template-columns:22px 92px 1fr auto;gap:8px;align-items:center;padding:7px 10px;border-bottom:1px solid #eef2f5;font-size:13px}
 #b-etq .n{background:#e5306f;color:#fff;border-radius:9px;padding:0 6px;font-size:11px;margin-left:4px}
 .etq-box{max-width:760px;padding-bottom:16px}.etq-box .mhead{margin-bottom:4px}.etq-box .mhead>div{flex:1}.etq-box .etq-ferr,.etq-box .etq-lista,.etq-box .etq-rod{margin-left:20px;margin-right:20px}
 .etq-ferr{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
@@ -416,12 +428,14 @@ details.serv label input{width:auto}
     <button class="btn on" id="b-quadro">Quadros</button>
     <button class="btn" id="b-rel">Relatórios</button>
     <button class="btn" id="b-arqv">Arquivados</button>
+    <button class="btn" id="b-rec" title="Trabalhos enviados ao IOA">📦 Recebimentos<span class="n" id="rec-n" hidden></span></button>
     <button class="btn" id="b-etq" title="Etiquetas de controle para impressão">🖨<span class="n" id="etq-n" hidden></span></button>
     <span class="sp"></span>
     <button class="btn sm" id="b-atual" title="Atualizar">Atualizar</button>
     <span class="user" id="u-nome"></span>
     <button class="btn sm" id="b-sair">Sair</button>
   </div>
+  <div id="rec-aviso"><span id="rec-aviso-t"></span><button class="btn pri" id="rec-aviso-b">Conferir e confirmar</button></div>
   <div id="demo" hidden>Modo demonstração: dados fictícios, nada é salvo. Cole a URL do Apps Script em <code>API_URL</code> para usar de verdade.</div>
   <nav class="tabs" id="tabs"></nav>
   <main id="board"></main>
@@ -609,7 +623,7 @@ async function carregar(silencioso){
   if (!quadrosTrabalho().some(q => q.nome === S.atual)) S.atual = (quadrosTrabalho()[0]||{}).nome;
   const n = naEntrada().length;
   S.carregado = true;
-  try { etqSalvar(); } catch(e){} document.body.classList.toggle('forn', ehFornecedor()); document.body.classList.toggle('naoadm', S.perfil !== 'admin'); if (S.perfil !== 'admin' && S.view === 'rel') S.view = 'entrada'; document.body.classList.toggle('leitura', ehLeitura());
+  try { etqSalvar(); } catch(e){} setTimeout(atualizarRec, 0); document.body.classList.toggle('forn', ehFornecedor()); document.body.classList.toggle('naoadm', S.perfil !== 'admin'); if (S.perfil !== 'admin' && S.view === 'rel') S.view = 'entrada'; document.body.classList.toggle('leitura', ehLeitura());
   if (antes === null) S.view = ehFornecedor() ? 'quadro' : 'entrada';   // ao abrir, começa pela Entrada de casos (fornecedor: no quadro dele)
   if (silencioso && antes !== null && n > antes) toast(`${n - antes} caso(s) novo(s) chegaram na Entrada`, false, 'Ver', () => { S.view = 'entrada'; render(); });
   document.title = (n ? `(${n}) ` : '') + 'Exact · Quadro de Casos';
@@ -709,6 +723,7 @@ function cardHTML(c){
     ${novoHTML(c)}
     <div class="c-top"><span class="os">${esc(c.id)}</span><span class="age ${cls}" title="Dias nesta coluna">${d===0?'hoje':d+'d'}</span></div>
     ${origemHTML(c)}
+    ${ioaTagHTML(c)}
     ${lblsDe(c).length ? `<div class="lbls">${lblsDe(c).map(n=>lblHTML(n)).join('')}</div>` : ''}
     <div class="pac">${esc(c.paciente)}</div>
     <div class="serv">${esc(servicosDe(c).join(' · '))}</div>
@@ -1146,6 +1161,7 @@ function abrirCaso(id){
   <div class="mhead"><div>
       <div class="os">${esc(c.id)} · entrou em ${fmtDH(c.criadoEm)}</div>
       <h2>${esc(c.paciente)}</h2>
+      ${c.saidaEm ? `<div style="margin-top:6px;font-size:12.5px">${c.recebidoEm ? `<span class="ioa-tag ok">✓ Recebido no IOA por ${esc(c.recebidoPor)} · ${fmtDH(c.recebidoEm)}</span>` : `<span class="ioa-tag cam">🚚 A caminho do IOA</span>`} <span class="muted">saiu da EXACT ${fmtDH(c.saidaEm)}${c.saidaPor?' · '+esc(c.saidaPor):''}</span></div>` : ''}
       <div style="margin-top:6px"><span class="chip">${esc(c.quadro)} › ${esc(c.coluna)}</span> <span class="muted" style="font-size:12px">há ${dias(c.colunaDesde)} dia(s) nesta coluna</span></div>
     </div><button class="x" data-fechar aria-label="Fechar">×</button></div>
   <div class="mbody">
@@ -1445,7 +1461,71 @@ function imprimirEtiquetas(ids){
   document.body.appendChild(f);
   f.onload = () => setTimeout(() => { f.contentWindow.focus(); f.contentWindow.print(); }, 300);
   f.srcdoc = doc;
+  registrarSaida(casos);
 }
+/* vai para o IOA = o aluno marcou "Escola de Pós-Graduação" no pedido (consultório particular não entra) */
+const vaiProIOA = c => origemTipo(c) === 'pos';
+async function registrarSaida(todos){   // imprimir a etiqueta = o trabalho saiu da EXACT (fica "a caminho do IOA" até alguém do IOA confirmar)
+  const casos = todos.filter(vaiProIOA); if (!casos.length) return;
+  const ids = casos.map(c => c.id), agora = new Date().toISOString();
+  casos.forEach(c => { c.saidaEm = agora; c.saidaPor = S.user.nome; c.recebidoEm = ''; c.recebidoPor = ''; });
+  try { await api('saida', {ids}); } catch(e){ toast('Não consegui registrar a saída: ' + e.message, true); }
+  if (S.view === 'quadro') renderBoard();
+}
+
+/* ===== RECEBIMENTOS (conta IOA confirma o que chegou) ===== */
+const aCaminho = () => S.casos.filter(c => c.status === 'ativo' && c.saidaEm && !c.recebidoEm).sort((a,b) => a.saidaEm < b.saidaEm ? -1 : 1);
+function ioaTagHTML(c){
+  if (!c.saidaEm) return '';
+  return c.recebidoEm ? `<div class="ioa-tag ok" title="Recebido no IOA por ${esc(c.recebidoPor)}">✓ Recebido no IOA · ${esc(fmtD(c.recebidoEm.slice(0,10)).slice(0,5))}</div>` : `<div class="ioa-tag cam">🚚 A caminho do IOA</div>`;
+}
+function atualizarRec(){
+  const n = aCaminho().length;
+  $('#rec-n').hidden = !n; $('#rec-n').textContent = n;
+  $('#rec-aviso').classList.toggle('on', n > 0);
+  $('#rec-aviso-t').textContent = n === 1 ? '📦 1 trabalho está a caminho do IOA. Quando chegar, confirme o recebimento.' : `📦 ${n} trabalhos estão a caminho do IOA. Quando chegarem, confirme o recebimento.`;
+}
+function abrirRecebimentos(){
+  const sel = new Set(); let busca = '';
+  const desenhar = () => {
+    const pend = aCaminho();
+    const rec = S.casos.filter(c => c.recebidoEm && (!busca || norm(`${c.id} ${c.paciente} ${c.dentista} ${c.recebidoPor}`).includes(norm(busca)))).sort((a,b) => a.recebidoEm < b.recebidoEm ? 1 : -1).slice(0, 60);
+    $('#rec-nA').textContent = pend.length;
+    $('#rec-l').innerHTML = pend.length ? pend.map(c => `<label class="${sel.has(c.id)?'on':''}"><input type="checkbox" data-id="${esc(c.id)}" ${sel.has(c.id)?'checked':''}><span>${esc(c.id)}</span><span><b>${esc(c.paciente)}</b> · ${esc(servicosDe(c).join('; '))}<br><span class="muted">Dr(a). ${esc(c.dentista)} · saiu da EXACT ${fmtDH(c.saidaEm)}</span></span><span class="q">${esc(c.quadro)}</span></label>`).join('') : '<p class="muted" style="padding:12px">Nada pendente. Tudo que saiu da EXACT já foi recebido. 👍</p>';
+    $('#rec-ok').innerHTML = rec.length ? rec.map(c => `<div><span style="color:#17663f">✓</span><span>${esc(c.id)}</span><span><b>${esc(c.paciente)}</b> · ${esc(c.quadro)}</span><span class="q">por ${esc(c.recebidoPor)} · ${fmtDH(c.recebidoEm)}</span></div>`).join('') : '<p class="muted" style="padding:12px">Nenhum recebimento ainda.</p>';
+    $('#rec-todos').textContent = pend.length && sel.size === pend.length ? 'Desmarcar todos' : 'Marcar todos';
+    $('#rec-l').querySelectorAll('input').forEach(i => i.onchange = () => { i.checked ? sel.add(i.dataset.id) : sel.delete(i.dataset.id); $('#rec-erro').textContent = ''; desenhar(); });
+  };
+  let nomeSalvo = ''; try { nomeSalvo = localStorage.getItem('exq-recebedor') || ''; } catch(e){}
+  $('#mbox').innerHTML = `<div class="mhead"><div><h2 style="margin:0">📦 Recebimentos do IOA</h2><div class="os">Marque os trabalhos que chegaram e escreva o nome de quem está recebendo</div></div><button class="x" data-fechar>×</button></div>
+    <div class="rec-sub">A caminho do IOA <b id="rec-nA"></b><button class="btn sm" id="rec-todos" style="margin-left:auto">Marcar todos</button></div>
+    <div class="etq-lista rec-lista" id="rec-l" style="margin:0 20px"></div>
+    <div class="rec-conf"><input id="rec-nome" placeholder="Seu nome (quem está recebendo)" value="${esc(nomeSalvo)}"><button class="btn pri" id="rec-conf">✓ Confirmar recebimento</button></div>
+    <div id="rec-erro" style="color:var(--red);font-size:13px;margin:4px 20px 0;min-height:18px"></div>
+    <div class="rec-sub">Recebidos <input id="rec-b" type="search" placeholder="Buscar paciente, dentista, OS…" style="margin-left:auto;max-width:260px;font-weight:400"></div>
+    <div class="etq-lista rec-ok" id="rec-ok" style="margin:0 20px"></div>`;
+  $('#mbox').classList.add('etq-box'); $('#modal').hidden = false;
+  $('#rec-todos').onclick = () => { const p = aCaminho(); if (sel.size === p.length) sel.clear(); else p.forEach(c => sel.add(c.id)); desenhar(); };
+  $('#rec-b').oninput = () => { busca = $('#rec-b').value; desenhar(); };
+  $('#rec-nome').oninput = () => { $('#rec-erro').textContent = ''; };
+  $('#rec-conf').onclick = async () => {
+    const quem = $('#rec-nome').value.trim();
+    if (!sel.size) { $('#rec-erro').textContent = 'Marque pelo menos um trabalho que chegou.'; return; }
+    if (!quem) { $('#rec-erro').textContent = 'Escreva o nome de quem está recebendo.'; $('#rec-nome').focus(); return; }
+    try { localStorage.setItem('exq-recebedor', quem); } catch(e){}
+    const ids = [...sel]; $('#rec-conf').disabled = true;
+    try {
+      await api('receber', {ids, quem});
+      const agora = new Date().toISOString();
+      ids.forEach(id => { const c = S.casos.find(x => x.id === id); if (c) { c.recebidoEm = agora; c.recebidoPor = quem; } });
+      sel.clear(); toast(ids.length === 1 ? 'Recebimento confirmado' : `${ids.length} recebimentos confirmados`);
+      atualizarRec(); if (S.view === 'quadro') renderBoard(); desenhar();
+    } catch(e){ $('#rec-erro').textContent = e.message; }
+    $('#rec-conf').disabled = false;
+  };
+  desenhar();
+}
+$('#b-rec').onclick = abrirRecebimentos; $('#rec-aviso-b').onclick = abrirRecebimentos;
 function abrirEtiquetas(){
   etqSalvar();
   const lista = () => S.casos.filter(c => c.status === 'ativo' && (!ETQ.quadro || c.quadro === ETQ.quadro) && (!ETQ.busca || norm(`${c.id} ${c.paciente} ${c.dentista}`).includes(norm(ETQ.busca))))
@@ -1619,6 +1699,7 @@ function renderResumo(){
   const novosArq = S.casos.filter(c => nNovos(c) > 0);
   const semConf = S.casos.filter(c => c.status === 'ativo' && !c.confirmadoEm && doForm(c) && dias(c.criadoEm) <= 7);
   const semValor = abertos.map(x => x.c).filter(c => origemTipo(c) === 'part' && !valorDe(c));
+  const naoRecebidos = S.casos.filter(c => c.saidaEm && !c.recebidoEm);
 
   const pessoas = {}; (R.atividades||[]).filter(a => doDia(a.quando) && a.usuario && a.usuario !== 'Formulário' && a.acao !== 'Entrou no quadro')
     .forEach(a => { const p = (pessoas[a.usuario] ||= {total:0, Moveu:0, Comentou:0}); p.total++; if (a.acao in p) p[a.acao]++; });
@@ -1638,6 +1719,7 @@ function renderResumo(){
     ...(foraMeta.length ? ['', '*🟡 Passaram da meta de 5 dias úteis*', ...foraMeta.map(x => `• ${x.c.paciente} (${x.c.servico}) — ${x.du} dias úteis — ${onde(x.c)}`)] : []),
     ...(venceAmanha.length ? ['', '*⏰ Vencem amanhã*', ...venceAmanha.map(x => `• ${x.c.paciente} (${x.c.servico}) — ${onde(x.c)}`)] : []),
     ...(esperando.length ? ['', '*⏸ Esperando o dentista*', ...esperando.map(x => `• ${x.c.paciente} — Dr(a). ${x.c.dentista} — ${x.c.coluna} há ${dias(x.c.colunaDesde)} dia(s)`)] : []),
+    ...(naoRecebidos.length ? ['', '*🚚 Entregues ao IOA e ainda não confirmados*', ...naoRecebidos.map(c => `• ${c.paciente} — saiu ${fmtDH(c.saidaEm)}`)] : []),
     ...(novosArq.length ? ['', '*📎 Arquivos novos não vistos*', ...novosArq.map(c => `• ${c.paciente} — ${onde(c)}`)] : []),
     ...(semConf.length ? ['', '*💬 Pedidos sem confirmação ao dentista*', ...semConf.map(c => `• ${c.paciente} — Dr(a). ${c.dentista}`)] : []),
     ...(semValor.length ? ['', '*💰 Particular sem valor confirmado*', ...semValor.map(c => `• ${c.paciente} — Dr(a). ${c.dentista}`)] : []),
@@ -1661,6 +1743,7 @@ function renderResumo(){
     <div class="rcard" style="grid-column:1/-1">${cab('🟡 Passaram da meta de 5 dias úteis', foraMeta.length, 'amb', 'Entre 5 e 7 dias úteis (ou prazo do dentista vence hoje) — ainda dá para entregar sem atrasar')}${tabPrazo(foraMeta)}</div>
     <div class="rcard">${cab('⏰ Vencem amanhã', venceAmanha.length, 'amb', 'Prioridade para amanhã')}${tabPrazo(venceAmanha)}</div>
     <div class="rcard" style="grid-column:1/-1">${cab('⏸ Esperando o dentista', esperando.length, 'amb', 'Em etapas de aguardar autorização ou pagamento — não contam como atraso da EXACT, mas vale cobrar o dentista')}${tabPrazo(esperando)}</div>
+    <div class="rcard">${cab('🚚 Entregues ao IOA e não confirmados', naoRecebidos.length, 'amb', 'Saíram da EXACT (etiqueta impressa) e o IOA ainda não confirmou o recebimento')}${naoRecebidos.length ? `<table class="tbl"><tr><th>OS</th><th>Paciente</th><th>Quadro</th><th>Saiu em</th></tr>${naoRecebidos.map(c => `<tr class="click" data-id="${esc(c.id)}"><td>${esc(c.id)}</td><td><b>${esc(c.paciente)}</b></td><td>${esc(c.quadro)}</td><td>${fmtDH(c.saidaEm)}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhum. 👍</p>'}</div>
     <div class="rcard">${cab('📎 Arquivos novos não vistos', novosArq.length, 'red', 'Dentista mandou arquivo depois do pedido e ninguém marcou como visto')}${tabSimples(novosArq)}</div>
     <div class="rcard">${cab('💬 Sem confirmação ao dentista', semConf.length, 'amb', 'Pedidos dos últimos 7 dias ainda sem a mensagem de confirmação')}${tabSimples(semConf)}</div>
     <div class="rcard">${cab('💰 Particular sem valor confirmado', semValor.length, 'amb', 'Casos de consultório particular em andamento')}${tabSimples(semValor)}</div>
@@ -1755,6 +1838,9 @@ function gerarDemo(){
     c.servico = combos[i % combos.length]; if (/SmileDesign/.test(c.servico)) c.dentes = '13, 12, 11, 21, 22, 23';
     if (i % 4 === 0) { const e = estimarValor(c); e.desconto = i % 8 === 0 ? 30 : 0; delete e.estimado; e.editadoPor = 'Ana Keila'; e.editadoEm = new Date().toISOString(); c.valor = JSON.stringify(e); } });
   ['Saymon','Ana Keila','Tiago','Brenda'].forEach((nome, k) => [0,1].forEach(j => { const c = casos[casos.length - 1 - k*2 - j]; if (!c || c.quadro === 'Entrada dos Casos') return; c.status = 'arquivado'; c.arquivadoEm = new Date(Date.now() - (k*9 + j*4 + 2) * 864e5).toISOString(); c.arquivadoPor = nome; }));
+  { const fora = casos.filter(c => !/externo|entrada/i.test(c.quadro)); const h = Date.now();
+    fora.slice(0, 5).forEach((c, k) => Object.assign(c, {saidaEm:new Date(h - (k+1)*3.6e6*3).toISOString(), saidaPor:'Saymon'}));
+    fora.slice(5, 9).forEach((c, k) => Object.assign(c, {saidaEm:new Date(h - (k+2)*8.64e7).toISOString(), saidaPor:'Saymon', recebidoEm:new Date(h - (k+2)*8.64e7 + 3.6e6*2).toISOString(), recebidoPor:['Camila','Recepção IOA'][k%2]})); }
   D = {quadros, casos, hist, coms, grupos, etiquetas, equipe};
 }
 async function demoApi(acao, d){
@@ -1763,7 +1849,10 @@ async function demoApi(acao, d){
   const caso = id => D.casos.find(c => c.id === id);
   switch (acao){
     case 'login': if (!S.user?.nome) S.user.nome = 'Tiago'; return {ok:true};
-    case 'listar': return {ok:true, quadros:D.quadros, casos:D.casos.filter(c=>c.status==='ativo'), grupos:D.grupos, etiquetas:D.etiquetas, equipe:D.equipe, usuario:{nome:S.user.nome, perfil:'admin'}, urlAcomp:'https://exemplo.github.io/pedidos/acompanhar.html', msgWhats:'Oi Dr(a). {dentista}, tudo bem? Passando pra atualizar o caso de {paciente} ({servico}): {etapa}. Pode acompanhar por aqui: {link}', autoWhats:false};
+    case 'saida': { const ag = new Date().toISOString(); d.ids.forEach(id => { const c = caso(id); if (c) Object.assign(c, {saidaEm:ag, saidaPor:S.user.nome, recebidoEm:'', recebidoPor:''}); }); return {ok:true}; }
+    case 'receber': { const ag = new Date().toISOString(); d.ids.forEach(id => { const c = caso(id); if (c) Object.assign(c, {recebidoEm:ag, recebidoPor:d.quem}); }); return {ok:true}; }
+    case 'listar': if (/^ioa$/i.test(S.user.nome)) { const qs = D.quadros.filter(q => !/externo|entrada/i.test(q.nome)); return {ok:true, quadros:qs, casos:D.casos.filter(c=>c.status==='ativo' && qs.some(q=>q.nome===c.quadro)), grupos:D.grupos, etiquetas:D.etiquetas, equipe:[], usuario:{nome:'IOA', perfil:'leitura'}}; }
+      return {ok:true, quadros:D.quadros, casos:D.casos.filter(c=>c.status==='ativo'), grupos:D.grupos, etiquetas:D.etiquetas, equipe:D.equipe, usuario:{nome:S.user.nome, perfil:/^ioa$/i.test(S.user.nome)?'leitura':'admin'}, urlAcomp:'https://exemplo.github.io/pedidos/acompanhar.html', msgWhats:'Oi Dr(a). {dentista}, tudo bem? Passando pra atualizar o caso de {paciente} ({servico}): {etapa}. Pode acompanhar por aqui: {link}', autoWhats:false};
     case 'mover': { const c = caso(d.id), agora = new Date(); const col = D.quadros.find(q=>q.nome===d.quadro).colunas.find(x=>x.nome===d.coluna);
       const ult0 = D.hist.filter(h=>h.casoId===c.id).sort((a,b)=>a.quando<b.quando?1:-1)[0];
       if (ult0 && ult0.paraQuadro===d.quadro && ult0.paraColuna===d.coluna) { c.posicao = d.posicao; return {ok:true, caso:c, avisar:false}; }
