@@ -228,6 +228,8 @@ body.arrastando,body.arrastando *{cursor:grabbing!important}
 .naoadm #b-rel{display:none!important}
 .forn #b-etq,.forn #m-etq{display:none!important}
 #rec-aviso{display:none}.forn:not(.leitura) #b-rec{display:none!important}
+.leitura #f-lbl,.leitura #f-orig{display:none!important}
+.rec-ok div span.sv{display:block;color:var(--mut);font-size:12px;font-weight:500}
 .rec-hoje{display:inline-block;background:#e5306f;color:#fff;border-radius:6px;font-size:10.5px;font-weight:800;padding:1px 6px;margin-left:6px}
 .rec-lista label.hoje{background:#fff7e6}.rec-lista label.hoje.on{background:#eaf2ff}
 #b-rec .n{background:#f0a400;color:#3a2600;border-radius:9px;padding:0 7px;font-size:11px;margin-left:6px;font-weight:800}
@@ -619,6 +621,7 @@ async function carregar(silencioso){
   const antes = S.carregado ? naEntrada().length : null;
   const j = await api('listar');
   if (j.precos?.length) PRECOS = j.precos;
+  if (j.usuario && String(j.usuario.perfil||'').toLowerCase() === 'leitura') j.casos = (j.casos||[]).filter(c => origemTipo(c) !== 'part');   // IOA: sem consultório particular
   Object.assign(S, {quadros:j.quadros, casos:j.casos, grupos:j.grupos||[], etiquetas:j.etiquetas||[], equipe:j.equipe||[], urlAcomp:j.urlAcomp||'', msgWhats:j.msgWhats||'', autoWhats:!!j.autoWhats, perfil:(j.usuario?.perfil||'').toLowerCase()});
   renderFiltroLbl();
   if (!quadrosTrabalho().some(q => q.nome === S.atual)) S.atual = (quadrosTrabalho()[0]||{}).nome;
@@ -641,7 +644,7 @@ const colInfo = c => (quadro(c.quadro)?.colunas || []).find(x => x.nome === c.co
 const ehUltima = c => { const q = quadro(c.quadro); return q && q.colunas.length && q.colunas[q.colunas.length-1].nome === c.coluna; };
 const etapaPub = c => colInfo(c)?.publico || c.coluna;
 const posDe = c => Number(c.posicao) || Date.parse(c.colunaDesde || c.criadoEm) || 0;
-const lblsDe = c => String(c.etiquetas||'').split('|').filter(Boolean);
+const lblsDe = c => ehLeitura() ? [] : String(c.etiquetas||'').split('|').filter(Boolean);   // conta IOA não vê etiquetas (financeiro)
 const corLbl = n => (S.etiquetas.find(e => e.nome === n) || {}).cor || '#5f7282';
 const lblHTML = (n, off) => `<span class="lbl ${off?'off':''}" style="background:${esc(corLbl(n))}">${esc(n)}</span>`;
 const servicosDe = c => String(c.servico||'').split(';').map(x=>x.trim()).filter(Boolean);
@@ -1495,7 +1498,7 @@ function abrirRecebimentos(){
     const rec = S.casos.filter(c => c.recebidoEm && (!busca || norm(`${c.id} ${c.paciente} ${c.dentista} ${c.recebidoPor}`).includes(norm(busca)))).sort((a,b) => a.recebidoEm < b.recebidoEm ? 1 : -1).slice(0, 60);
     $('#rec-nA').textContent = pend.length;
     $('#rec-l').innerHTML = pend.length ? pend.map(c => `<label class="${sel.has(c.id)?'on':''} ${saiuHoje(c)?'hoje':''}"><input type="checkbox" data-id="${esc(c.id)}" ${sel.has(c.id)?'checked':''}><span>${esc(c.id)}</span><span><b>${esc(c.paciente)}</b>${saiuHoje(c)?'<i class="rec-hoje">saiu hoje</i>':''} · ${esc(servicosDe(c).join('; '))}<br><span class="muted">Dr(a). ${esc(c.dentista)}${c.saidaEm ? ` · etiqueta impressa ${fmtDH(c.saidaEm)}` : ` · ${esc(c.coluna)}`}</span></span><span class="q">${esc(c.quadro)}</span></label>`).join('') : '<p class="muted" style="padding:12px">Nenhum paciente da pós-graduação pendente. 👍</p>';
-    $('#rec-ok').innerHTML = rec.length ? rec.map(c => `<div><span style="color:#17663f">✓</span><span>${esc(c.id)}</span><span><b>${esc(c.paciente)}</b> · ${esc(c.quadro)}</span><span class="q">por ${esc(c.recebidoPor)} · ${fmtDH(c.recebidoEm)}</span></div>`).join('') : '<p class="muted" style="padding:12px">Nenhum recebimento ainda.</p>';
+    $('#rec-ok').innerHTML = rec.length ? rec.map(c => `<div><span style="color:#17663f">✓</span><span>${esc(c.id)}</span><span><b>${esc(c.paciente)}</b> · ${esc(servicosDe(c).join('; '))}<span class="sv">Dr(a). ${esc(c.dentista)} · ${esc(c.quadro)}</span></span><span class="q">por ${esc(c.recebidoPor)} · ${fmtDH(c.recebidoEm)}</span></div>`).join('') : '<p class="muted" style="padding:12px">Nenhum recebimento ainda.</p>';
     const hj = pend.filter(saiuHoje); $('#rec-todos').hidden = !hj.length; $('#rec-todos').textContent = hj.length && hj.every(c => sel.has(c.id)) ? 'Desmarcar os de hoje' : `Marcar os que saíram hoje (${hj.length})`;
     $('#rec-conf').textContent = sel.size ? `✓ Registrar entrega (${sel.size})` : '✓ Registrar entrega';
     $('#rec-l').querySelectorAll('input').forEach(i => i.onchange = () => { i.checked ? sel.add(i.dataset.id) : sel.delete(i.dataset.id); $('#rec-erro').textContent = ''; desenhar(); });
