@@ -827,9 +827,10 @@ $('#busca').addEventListener('keydown', e => {
 });
 $('#busca').addEventListener('focus', mostrarBusca);
 $('#busca').addEventListener('blur', () => setTimeout(() => { $('#busca-res').hidden = true; }, 150));
-$('#b-quadro').onclick = () => { S.view = S.view==='rel' ? 'quadro' : S.view; render(); };
-$('#b-rel').onclick = async () => { S.view='rel'; render(); await carregarRel(); };
-$('#b-arqv').onclick = async () => { S.view='arq'; render(); await carregarArq(); };
+const lembrarTela = () => { if (S.view === 'quadro' || S.view === 'entrada') S.telaQuadros = S.view; };   // volta para onde estava ao clicar em Quadros
+$('#b-quadro').onclick = () => { if (S.view === 'rel' || S.view === 'arq') S.view = S.telaQuadros || (ehFornecedor() ? 'quadro' : 'entrada'); render(); };
+$('#b-rel').onclick = async () => { lembrarTela(); S.view='rel'; render(); await carregarRel(); };
+$('#b-arqv').onclick = async () => { lembrarTela(); S.view='arq'; render(); await carregarArq(); };
 
 /* ===== ARQUIVADOS ===== */
 const AQ = {lista:null, busca:'', quadro:'', dias:'90', abrindo:null};
