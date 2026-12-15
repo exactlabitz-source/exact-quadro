@@ -229,6 +229,13 @@ body.arrastando,body.arrastando *{cursor:grabbing!important}
 .forn #b-etq,.forn #m-etq{display:none!important}
 #rec-aviso{display:none}.forn:not(.leitura) #b-rec{display:none!important}
 .leitura #f-lbl,.leitura #f-orig{display:none!important}
+.arq .ver{border:0;background:#1c4682;color:#fff;border-radius:6px;font-size:11px;font-weight:700;padding:2px 8px;margin-right:6px;cursor:pointer;flex:none}
+#visor{position:fixed;inset:0;z-index:300;background:rgba(10,20,40,.85);display:flex;flex-direction:column}
+#visor .vh{display:flex;align-items:center;gap:10px;padding:10px 16px;background:#0f2340;color:#fff;font-weight:700}
+#visor .vh span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#visor .vh a,#visor .vh button{background:rgba(255,255,255,.15);color:#fff;border:0;border-radius:8px;padding:7px 12px;font-weight:700;cursor:pointer;text-decoration:none;font-size:13px}
+#visor iframe{flex:1;border:0;background:#fff;width:100%}
+#visor .vload{flex:1;display:flex;align-items:center;justify-content:center;color:#fff;font-size:15px}
 .rec-ok div span.sv{display:block;color:var(--mut);font-size:12px;font-weight:500}
 .rec-hoje{display:inline-block;background:#e5306f;color:#fff;border-radius:6px;font-size:10.5px;font-weight:800;padding:1px 6px;margin-left:6px}
 .rec-lista label.hoje{background:#fff7e6}.rec-lista label.hoje.on{background:#eaf2ff}
@@ -1116,9 +1123,30 @@ async function listarArquivos(c){
     const tagN = a => ehNovo(a) ? '<em class="tag-novo">NOVO</em>' : '';
     box.innerHTML = gs.length ? gs.map(g => `<div class="arq-g"><h5>${esc(g.pasta)} (${g.arquivos.length})<a href="${esc(g.url)}" target="_blank" rel="noopener">abrir pasta</a></h5>
       ${g.arquivos.some(a => a.mini) ? `<div class="thumbs">${g.arquivos.filter(a => a.mini).map(a => `<a href="${esc(a.url)}" target="_blank" rel="noopener" title="${esc(a.nome)}" class="${a.video?'vid':''} ${ehNovo(a)?'novo':''}"><img src="${esc(a.mini)}" alt="${esc(a.nome)}" loading="lazy"></a>`).join('')}</div>` : ''}
-      ${g.arquivos.filter(a => !a.mini).map(a => `<div class="arq ${ehNovo(a)?'novo':''}">${tagN(a)}<a href="${esc(a.url)}" target="_blank" rel="noopener" title="${esc(a.nome)}">${esc(a.nome)}</a><span>${window.EXU?EXU.mb(a.tamanho):''} · ${fmtDH(a.quando)}</span></div>`).join('')}</div>`).join('')
+      ${g.arquivos.filter(a => !a.mini).map(a => `<div class="arq ${ehNovo(a)?'novo':''}">${tagN(a)}${a.fid && /\.html?$/i.test(a.nome) ? `<button class="ver" data-fid="${esc(a.fid)}" data-nome="${esc(a.nome)}" data-url="${esc(a.url)}" title="Visualizar aqui, sem baixar">👁 Ver</button>` : ''}<a href="${esc(a.url)}" target="_blank" rel="noopener" title="${esc(a.nome)}" ${a.fid && /\.html?$/i.test(a.nome) ? `data-ver="${esc(a.fid)}"` : ''}>${esc(a.nome)}</a><span>${window.EXU?EXU.mb(a.tamanho):''} · ${fmtDH(a.quando)}</span></div>`).join('')}</div>`).join('')
       : '<p class="muted" style="margin:8px 0 0">Nenhum arquivo ainda.</p>';
+    box.querySelectorAll('button.ver').forEach(b => b.onclick = () => verHtml(c, b.dataset.fid, b.dataset.nome, b.dataset.url));
+    box.querySelectorAll('a[data-ver]').forEach(a => a.onclick = e => { e.preventDefault(); const b = a.parentNode.querySelector('button.ver'); verHtml(c, b.dataset.fid, b.dataset.nome, b.dataset.url); });
   } catch(e){ box.innerHTML = `<p class="muted" style="margin:8px 0 0">${esc(e.message)}</p>`; }
+}
+/* Visualização rápida de .html (ex.: projeto 3D exportado do CAD) dentro do quadro, sem baixar */
+const HTML_CACHE = {};
+async function verHtml(c, fid, nome, url){
+  let v = $('#visor'); if (v) v.remove();
+  v = document.createElement('div'); v.id = 'visor';
+  v.innerHTML = `<div class="vh"><span>👁 ${esc(nome)}</span><a href="${esc(url)}" target="_blank" rel="noopener">Abrir no Drive</a><button id="visor-x">✕ Fechar</button></div><div class="vload">Carregando visualização…</div>`;
+  document.body.appendChild(v);
+  const fechar = () => { const f = v.querySelector('iframe'); if (f && f.src.startsWith('blob:')) URL.revokeObjectURL(f.src); v.remove(); document.removeEventListener('keydown', esc_); };
+  const esc_ = e => { if (e.key === 'Escape') fechar(); };
+  document.addEventListener('keydown', esc_); $('#visor-x').onclick = fechar;
+  try {
+    const html = HTML_CACHE[fid] || (HTML_CACHE[fid] = (await api('verHtml', {id:c.id, fid})).html);
+    if (!document.body.contains(v)) return;
+    const f = document.createElement('iframe');
+    f.setAttribute('sandbox', 'allow-scripts allow-pointer-lock allow-popups');   // isolado: o arquivo não acessa o quadro
+    f.src = URL.createObjectURL(new Blob([html], {type:'text/html'}));
+    v.querySelector('.vload').replaceWith(f);
+  } catch(e){ v.querySelector('.vload').textContent = 'Não consegui abrir: ' + e.message; }
 }
 function arquivosCaso(c){
   const d = $('#m-drop'); if (!d) return; d.dataset.id = c.id;
