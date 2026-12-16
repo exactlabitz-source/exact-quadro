@@ -123,6 +123,20 @@ h1,h2,h3,h4,.tab,.btn,.kpi b{font-family:Montserrat,"Segoe UI",system-ui,sans-se
 .tab-entrada.tem{background:var(--teal);color:#fff;box-shadow:0 4px 14px rgba(222,39,119,.35)}
 .tab-entrada.tem b{background:#ffd23f;color:#3d2c00;font-size:15px;animation:pulsar 1.6s ease-in-out infinite}
 .tab-entrada.on{outline:3px solid rgba(222,39,119,.25);outline-offset:2px}
+.tab-exames{display:inline-flex;align-items:center;gap:8px;white-space:nowrap;border:2px solid #0f2a5c;background:#fff;color:#0f2a5c;border-radius:999px;padding:6px 8px 6px 14px;font:700 13.5px Montserrat,"Segoe UI",system-ui,sans-serif;cursor:pointer;margin-left:8px}
+.tab-exames svg{width:17px;height:17px}
+.tab-exames b{min-width:28px;height:24px;display:inline-grid;place-items:center;border-radius:999px;background:#eef2f8;color:var(--mut);font-size:13px;padding:0 8px}
+.tab-exames.tem{background:#0f2a5c;color:#fff;box-shadow:0 4px 14px rgba(15,42,92,.45)}
+.tab-exames.tem b{background:#ffd23f;color:#3d2c00;font-size:15px;animation:pulsar 1.6s ease-in-out infinite}
+.tab-exames.on{outline:3px solid rgba(15,42,92,.3);outline-offset:2px}
+.forn .tab-exames{display:none!important}
+.col.ex-col header h3{color:#fff}.col.ex-col header .n{background:rgba(255,255,255,.22);color:#fff}.col.ex-col .add-card{color:#fff}.col.ex-col .vazio{color:rgba(255,255,255,.6)}
+.card.ex-card{padding:0 0 8px;overflow:hidden}.card.ex-card .capa{margin:0 0 6px;border-radius:0}.card.ex-card .capa img{max-height:220px;object-fit:cover}
+.card.ex-card .lbls,.card.ex-card .pac,.card.ex-card .ex-meta{padding:0 10px}.card.ex-card .pac{font-weight:600;text-transform:none}
+.ex-meta{font-size:12px;color:var(--mut);display:flex;gap:10px;margin-top:4px}
+.novo-card .ex-foto{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:var(--navy);background:#eef2f8;border-radius:8px;padding:8px 10px;cursor:pointer}
+.novo-card .ex-foto input{display:none}
+#mbox.exame .sec-sol,#mbox.exame .sec-valor,#mbox.exame #m-conf,#mbox.exame .btn.wa,#mbox.exame #m-copiar,#mbox.exame #m-etq{display:none!important}
 .vtag{margin-left:auto;background:#e3f3ea;color:#11633d;font-weight:700;font-size:12px;border-radius:6px;padding:2px 7px}
 .vtag.est{background:transparent;color:var(--mut);border:1px dashed #b7c3cf;font-weight:600}
 .v-aviso{margin:4px 0 2px;font-size:12.5px;color:#7a5600;background:#fff6dc;border-radius:8px;padding:7px 10px}
@@ -526,8 +540,12 @@ async function iniciar(){
 
 const ENTRADA = 'Entrada dos Casos';          // quadro que funciona como caixa de entrada
 const ehEntrada = nome => nome === ENTRADA;
+const EXAMES = 'Exames';                       // quadro da recepção: fotos das requisições de exame
+const ehExames = nome => nome === EXAMES;
+const EX_CORES = {'paciente veio e nao fez exame':'#5d1f1a','retornos':'#7f5f01','ordem de servico - recepcao':'#50253f','maria leticia':'#09326c','ana keila':'#5d1f1a','julia':'#352c63','patricia':'#1d2125','gisele':'#533f04','gildeane':'#09326c','brenda':'#7f5f01','idoc':'#164b35','provisorio':'#1d2125'};
+const exCor = nome => EX_CORES[norm(nome)] || '#09326c';
 const naEntrada = () => S.casos.filter(c => ehEntrada(c.quadro));
-const quadrosTrabalho = () => S.quadros.filter(q => !ehEntrada(q.nome));
+const quadrosTrabalho = () => S.quadros.filter(q => !ehEntrada(q.nome) && !ehExames(q.nome));
 const nNovos = c => Number(c.novosArquivos) || 0;
 const brl = n => (Number(n)||0).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
 function valorDe(c){
@@ -708,7 +726,9 @@ function renderTabs(){
   const nE = naEntrada().filter(bate).length;
   const btnE = `<button class="tab-entrada ${S.view==='entrada'?'on':''} ${nE?'tem':''}" id="b-entrada" title="Casos novos aguardando distribuição">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.5-6.9A2 2 0 0016.7 4H7.3a2 2 0 00-1.8 1.1z"/></svg>
-    Entrada de casos <b>${nE}</b>${naEntrada().filter(nNovos).length?`<i class="tab-novo">📎${naEntrada().filter(nNovos).length}</i>`:''}</button><span class="tab-sep"></span>`;
+    Entrada de casos <b>${nE}</b>${naEntrada().filter(nNovos).length?`<i class="tab-novo">📎${naEntrada().filter(nNovos).length}</i>`:''}</button>${quadro(EXAMES) ? (() => {
+      const nX = S.casos.filter(c => ehExames(c.quadro) && diaLocal(c.criadoEm) === hojeISO()).length;
+      return `<button class="tab-exames ${S.view==='quadro'&&ehExames(S.atual)?'on':''} ${nX?'tem':''}" id="b-exames" title="Fotos das requisições de exame (recepção) · ${nX} hoje"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>Exames <b>${nX}</b></button>`; })() : ''}<span class="tab-sep"></span>`;
   $('#tabs').innerHTML = btnE + quadrosTrabalho().map(q => {
     const todos = S.casos.filter(c => c.quadro === q.nome), andamento = todos.filter(c => !colFinal(c.coluna));
     const n = (S.busca || S.filtroLbl || S.filtroOrig) ? andamento.filter(bate).length : andamento.length;
@@ -732,7 +752,17 @@ async function carregarCapas(){
   catch(e){} finally { buscandoCapas = false; }
 }
 
+function exameCardHTML(c){   // cartão no formato do Trello: foto da requisição, etiquetas, nome e data
+  const dt = /\d{1,2}\/\d{1,2}/.test(c.paciente) ? '' : ' ' + new Date(c.criadoEm).toLocaleDateString('pt-BR', {day:'2-digit', month:'2-digit', year:'2-digit'});
+  return `<article class="card ex-card ${nNovos(c)?'tem-novo':''}" data-id="${esc(c.id)}">
+    ${capaHTML(c)}
+    ${lblsDe(c).length ? `<div class="lbls">${lblsDe(c).map(n=>lblHTML(n)).join('')}</div>` : ''}
+    <div class="pac">${esc(c.paciente)}${esc(dt)}</div>
+    <div class="ex-meta">${c.observacoes ? '<span title="Tem observação">☰</span>' : ''}<span title="Anexos">📎 ${Number(c.anexos)||Number(c.fotos)||0}</span></div>
+  </article>`;
+}
 function cardHTML(c){
+  if (ehExames(c.quadro)) return exameCardHTML(c);
   const d = dias(c.colunaDesde), cls = d>=7?'r':d>=3?'a':'';
   const atrasado = c.prazo && c.prazo < hojeISO() && !ehUltima(c);
   return `<article class="card ${cls} ${origemTipo(c)?'o-'+origemTipo(c):''} ${nNovos(c)?'tem-novo':''}" data-id="${esc(c.id)}">
@@ -759,7 +789,7 @@ function renderBoard(){
   if (!q) { $('#board').innerHTML = '<p class="muted">Nenhum quadro configurado.</p>'; return; }
   $('#board').innerHTML = q.colunas.map(col => {
     const cs = S.casos.filter(c => c.quadro===q.nome && c.coluna===col.nome && bate(c)).sort((a,b)=> posDe(a) - posDe(b));
-    return `<section class="col" data-col="${esc(col.nome)}">
+    return `<section class="col ${ehExames(q.nome)?'ex-col':''}" data-col="${esc(col.nome)}" ${ehExames(q.nome)?`style="background:${exCor(col.nome)}"`:''}>
       <header><h3 class="col-tit" data-ren="${esc(col.nome)}" title="Clique para renomear a coluna">${esc(col.nome)}</h3>${colFinal(col.nome)?'<span class="fim-tag" title="Casos finalizados: não entram no número da aba">finalizados</span>':''}${col.avisar?'<span class="wa-tag" title="Ao entrar aqui, avisa o dentista">WhatsApp</span>':''}<span class="n">${cs.length}</span></header>
       <div class="cards">${cs.map(cardHTML).join('') || '<div class="vazio">vazio</div>'}</div>
       <button type="button" class="add-card" data-add="${esc(col.nome)}">+ Adicionar um cartão</button></section>`;
@@ -808,6 +838,7 @@ $('#entrada').addEventListener('click', async e => {
 /* ===== EVENTOS DO QUADRO ===== */
 $('#tabs').addEventListener('click', e => {
   if (e.target.closest('#b-entrada')) { S.view = 'entrada'; render(); return; }
+  if (e.target.closest('#b-exames')) { S.atual = EXAMES; S.view = 'quadro'; render(); return; }
   if (e.target.id === 'b-etapas') return editarQuadro(S.atual);
   if (e.target.id === 'b-novoq') return editarQuadro('');
   const t = e.target.closest('.tab'); if (t){ S.atual = t.dataset.q; S.view = 'quadro'; render(); }
@@ -975,6 +1006,7 @@ function renomearCol(h){
 
 /* ===== ADICIONAR CARTÃO DIRETO NA COLUNA ===== */
 function abrirNovoCard(btn){
+  if (ehExames(S.atual)) return abrirNovoExame(btn);
   const col = btn.dataset.add; S.editando = true;
   const servs = S.grupos.flatMap(g => g.itens.map(i => i.servico));
   const f = document.createElement('form'); f.className = 'novo-card';
@@ -995,6 +1027,31 @@ function abrirNovoCard(btn){
       const r = await api('criar', {quadro:S.atual, coluna:col, dados});
       S.editando = false; await carregar();
       toast(`Cartão ${r.id} criado em ${col}`, false, 'Abrir', () => abrirCaso(r.id));
+    } catch(err){ toast(err.message, true); b.disabled = false; b.textContent = 'Adicionar cartão'; }
+  };
+}
+
+function abrirNovoExame(btn){   // recepção: nome do paciente + foto da requisição (abre a câmera no celular)
+  const col = btn.dataset.add; S.editando = true;
+  const f = document.createElement('form'); f.className = 'novo-card';
+  f.innerHTML = `<input name="paciente" placeholder="Nome do paciente" maxlength="120" required autocomplete="off">
+    <label class="ex-foto">📷 <span>Foto da requisição</span><input type="file" name="foto" accept="image/*" capture="environment" multiple></label>
+    <div class="nc-acts"><button class="btn pri sm">Adicionar cartão</button><button type="button" class="btn sm" data-cancel title="Cancelar">×</button></div>`;
+  btn.replaceWith(f); f.paciente.focus(); f.scrollIntoView({block:'nearest'});
+  f.foto.onchange = () => { const n = f.foto.files.length; f.querySelector('.ex-foto span').textContent = n ? `${n} foto(s) escolhida(s) ✓` : 'Foto da requisição'; };
+  const cancelar = () => { S.editando = false; render(); };
+  f.querySelector('[data-cancel]').onclick = cancelar;
+  f.onkeydown = e => { if (e.key === 'Escape') cancelar(); };
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const paciente = f.paciente.value.trim(); if (!paciente) return;
+    const fotos = [...f.foto.files];
+    const b = f.querySelector('.pri'); b.disabled = true; b.textContent = 'Criando…';
+    try {
+      const r = await api('criar', {quadro:S.atual, coluna:col, dados:{paciente}});
+      S.editando = false; await carregar();
+      const c = S.casos.find(x => x.id === r.id);
+      if (c && fotos.length) enviarParaCaso(c, fotos); else toast(`Cartão criado em ${col}`, false, 'Abrir', () => abrirCaso(r.id));
     } catch(err){ toast(err.message, true); b.disabled = false; b.textContent = 'Adicionar cartão'; }
   };
 }
@@ -1244,7 +1301,7 @@ function abrirCaso(id){
         <div class="full"><label>Responsável</label><select id="m-resp"><option value="">—</option>${opcoes(S.equipe, c.responsavel)}</select></div>
       </div>
 
-      <div class="sec">
+      <div class="sec sec-sol">
         <div class="sec-h"><h4>Solicitação do dentista</h4><button type="button" class="btn sm" id="m-editar">Editar solicitação</button></div>
         <div id="m-ver">${verSolicitacao(c)}</div>
         <div id="m-campos" class="grid2 editando" hidden>
@@ -1266,11 +1323,11 @@ function abrirCaso(id){
           <div class="full" style="display:flex;gap:8px"><button class="btn pri" id="m-salvar">Salvar alterações</button><button class="btn" id="m-cancelar">Cancelar</button></div>
         </div>
       </div>
-      ${valorSecHTML(c)}
+      ${ehExames(c.quadro) ? `<div class="sec"><div class="sec-h"><h4>Paciente</h4></div><div style="display:flex;gap:8px"><input id="ex-nome" value="${esc(c.paciente)}" maxlength="120" style="flex:1"><button class="btn sm pri" id="ex-salvar">Salvar nome</button></div></div>` : valorSecHTML(c)}
       <div class="sec"><div class="sec-h"><h4>Arquivos do caso</h4>${c.pastaUrl?`<a class="btn sm" href="${esc(c.pastaUrl)}" target="_blank" rel="noopener">Abrir no Drive</a>`:''}</div>
         ${nNovos(c) ? `<div class="m-novo" id="m-novo"><span>📎 <b>O dentista mandou ${nNovos(c)} arquivo${nNovos(c)>1?'s':''} novo${nNovos(c)>1?'s':''}</b> depois do pedido (desde ${fmtDH(Number(c.novosDesde))}). Eles estão marcados como <i>NOVO</i> na lista abaixo.</span><button type="button" class="btn sm pri" id="m-visto">✓ Marcar como visto</button></div>` : ''}
         <div class="drop" id="m-drop">
-          <b>Arraste aqui fotos, STL, tomografia ou qualquer arquivo</b>
+          <b>${ehExames(c.quadro) ? 'Arraste aqui a foto da requisição' : 'Arraste aqui fotos, STL, tomografia ou qualquer arquivo'}</b>
           <small>A pasta da tomografia (CD/pendrive) vira um .zip na pasta DICOM · STL vai para STL · fotos e vídeos para Fotos</small>
           <div class="btns"><button type="button" class="btn sm" id="m-escarq">Escolher arquivos</button><button type="button" class="btn sm" id="m-escpasta">Escolher pasta da tomografia</button></div>
           <input type="file" id="m-inarq" multiple hidden><input type="file" id="m-inpasta" webkitdirectory hidden>
@@ -1330,6 +1387,12 @@ function abrirCaso(id){
     box.querySelectorAll('[data-serv]').forEach(el => { el.checked = servicosDe(c).includes(el.value); });
     box.querySelectorAll('.m-mat').forEach(el => { el.checked = String(c.material||'').split(/\s*,\s*/).includes(el.value); });
     modoEdicao(false);
+  };
+  $('#mbox').classList.toggle('exame', ehExames(c.quadro));
+  if ($('#ex-salvar')) $('#ex-salvar').onclick = async () => {
+    const nome = $('#ex-nome').value.trim(); if (!nome) return toast('O nome do paciente não pode ficar vazio', true);
+    try { const r = await api('editar', {id:c.id, dados:{paciente:nome}}); Object.assign(c, r.caso); render(); $('#mbox h2').textContent = c.paciente; toast('Nome atualizado'); }
+    catch(err){ toast(err.message, true); }
   };
   $('#m-resp').onchange = async e => {
     try { const r = await api('editar', {id:c.id, dados:{responsavel:e.target.value}}); c.responsavel = r.caso.responsavel; render(); toast('Responsável atualizado'); }
@@ -1486,7 +1549,7 @@ async function detalhe(c){
 function fecharModal(){
   const m = $('#modal'); if (m.hidden) return;
   m.classList.add('saindo');
-  setTimeout(() => { m.hidden = true; m.classList.remove('saindo'); $('#mbox').innerHTML = ''; $('#mbox').classList.remove('etq-box'); }, 160);
+  setTimeout(() => { m.hidden = true; m.classList.remove('saindo'); $('#mbox').innerHTML = ''; $('#mbox').classList.remove('etq-box', 'exame'); }, 160);
 }
 $('#modal').addEventListener('click', e => { if (e.target.id==='modal' || e.target.closest('[data-fechar]')) fecharModal(); });
 document.addEventListener('keydown', e => { if (e.key==='Escape' && !$('#modal').hidden) fecharModal(); });
@@ -1605,7 +1668,7 @@ function abrirRecebimentos(){
 $('#b-rec').onclick = abrirRecebimentos;
 function abrirEtiquetas(){
   etqSalvar();
-  const lista = () => S.casos.filter(c => c.status === 'ativo' && (!ETQ.quadro || c.quadro === ETQ.quadro) && (!ETQ.busca || norm(`${c.id} ${c.paciente} ${c.dentista}`).includes(norm(ETQ.busca))))
+  const lista = () => S.casos.filter(c => c.status === 'ativo' && !ehExames(c.quadro) && (!ETQ.quadro || c.quadro === ETQ.quadro) && (!ETQ.busca || norm(`${c.id} ${c.paciente} ${c.dentista}`).includes(norm(ETQ.busca))))
     .sort((a,b) => (ETQ.fila.includes(b.id) - ETQ.fila.includes(a.id)) || (a.colunaDesde < b.colunaDesde ? 1 : -1));
   const desenhar = () => {
     const ls = lista(), n = ETQ.fila.length, fls = Math.ceil(n / 8);
@@ -1631,7 +1694,11 @@ $('#b-etq').onclick = abrirEtiquetas;
 const RF = {de:'', ate:'', quadro:'', servico:'', pessoa:'', modo:'dia', dia:''};
 async function carregarRel(){
   $('#reports').innerHTML = '<p class="muted">Carregando relatórios…</p>';
-  try { S.rel = await api('relatorio'); renderRel(); }
+  try {
+    const r = await api('relatorio'), ex = new Set((r.casos||[]).filter(c => ehExames(c.quadro)).map(c => c.id));   // exames da recepção ficam fora dos relatórios
+    r.casos = (r.casos||[]).filter(c => !ex.has(c.id)); r.historico = (r.historico||[]).filter(h => !ex.has(h.casoId)); if (r.atividades) r.atividades = r.atividades.filter(a => !ex.has(a.casoId));
+    S.rel = r; renderRel();
+  }
   catch(e){ $('#reports').innerHTML = `<p class="erro">${esc(e.message)}</p>`; }
 }
 
@@ -1749,6 +1816,7 @@ const fmtDM = d => d ? d.split('-').reverse().slice(0,2).join('/') : '';
 
 function renderResumo(){
   const R = S.rel; if (!RF.dia) RF.dia = hojeISO();
+  const SC = S.casos.filter(c => !ehExames(c.quadro));   // exames da recepção não entram no resumo
   const D0 = RF.dia, ehHoje = D0 === hojeISO();
   const doDia = iso => diaLocal(iso) === D0;
   const info = id => S.casos.find(c => c.id === id) || R.casos.find(c => c.id === id) || {id};
@@ -1762,7 +1830,7 @@ function renderResumo(){
   const andaram = new Set(movsDia.map(h => h.casoId));
 
   // situação AGORA (casos ativos que ainda não estão em coluna de entregue/finalizado)
-  const abertos = S.casos.filter(c => c.status === 'ativo' && !colFinal(c.coluna)).map(c => {
+  const abertos = SC.filter(c => c.status === 'ativo' && !colFinal(c.coluna)).map(c => {
     const du = uteisEntre(c.criadoEm);
     const meta = c.prazo || somaUteis(c.criadoEm, META_UTEIS);
     if (esperaDentista(c.coluna)) return {c, du, meta, nivel:'esp'};
@@ -1773,8 +1841,8 @@ function renderResumo(){
   const atrasados = abertos.filter(x => x.nivel === 'red').sort((a,b)=>b.du-a.du);
   const foraMeta = abertos.filter(x => x.nivel === 'amb').sort((a,b)=>b.du-a.du);
   const venceAmanha = abertos.filter(x => x.nivel === 'ok' && x.amanha);
-  const novosArq = S.casos.filter(c => nNovos(c) > 0);
-  const semConf = S.casos.filter(c => c.status === 'ativo' && !c.confirmadoEm && doForm(c) && dias(c.criadoEm) <= 7);
+  const novosArq = SC.filter(c => nNovos(c) > 0);
+  const semConf = SC.filter(c => c.status === 'ativo' && !c.confirmadoEm && doForm(c) && dias(c.criadoEm) <= 7);
   const semValor = abertos.map(x => x.c).filter(c => origemTipo(c) === 'part' && !valorDe(c));
   const naoRecebidos = S.casos.filter(c => c.saidaEm && !c.recebidoEm);
 
@@ -1918,6 +1986,11 @@ function gerarDemo(){
   { const fora = casos.filter(c => !/externo|entrada/i.test(c.quadro) && origemTipo(c) === 'pos'); const h = Date.now();
     fora.slice(0, 3).forEach((c, k) => Object.assign(c, {saidaEm:new Date(h - (k+1)*3.6e6).toISOString(), saidaPor:'Saymon'}));
     fora.slice(5, 9).forEach((c, k) => Object.assign(c, {saidaEm:new Date(h - (k+2)*8.64e7).toISOString(), saidaPor:'Saymon', recebidoEm:new Date(h - (k+2)*8.64e7 + 3.6e6*2).toISOString(), recebidoPor:['Camila','Recepção IOA'][k%2]})); }
+  { const cols = ['PACIENTE VEIO E NÃO FEZ EXAME','RETORNOS','Ordem de Serviço - RECEPÇÃO','Maria Letícia','Ana Keila','Júlia','Patrícia','Gisele','Gildeane','Brenda','Idoc','provisório'];
+    quadros.splice(1, 0, {nome:'Exames', colunas: cols.map((n,i) => ({nome:n, ordem:i+1, publico:n, avisar:false}))});
+    etiquetas.push({nome:'MARIA',cor:'#1f6feb'},{nome:'CHECADO',cor:'#94c748'},{nome:'JÚLIA',cor:'#579dff'},{nome:'PATRÍCIA',cor:'#4bce97'},{nome:'GISELE',cor:'#ae2e24'},{nome:'GILDEANE',cor:'#9f8fef'},{nome:'BRENDA',cor:'#e774bb'},{nome:'ANA KEILA',cor:'#c9372c'});
+    const ag = Date.now(); [['Maria Letícia','EMANUEL SILVA ARAUJO','MARIA|CHECADO'],['Maria Letícia','MAYARA ALVES NASCIMENTO','MARIA|CHECADO'],['Ana Keila','JOSEULMA FERREIRA DE ALMEIDA','ANA KEILA'],['Júlia','ANDRE VINISIUS LIRA GOMES','JÚLIA'],['Patrícia','RONALD RODRIGUES ROCHA','PATRÍCIA'],['RETORNOS','Vitor Gabriel de Amorim',''],['Gisele','Emanuella Feitosa','GISELE']]
+      .forEach(([col,p,l],k) => casos.push({id:'EX-09'+(100+k), criadoEm:new Date(ag - k*3.6e6*(k>4?30:1)).toISOString(), quadro:'Exames', coluna:col, colunaDesde:new Date(ag).toISOString(), paciente:p, dentista:'', servico:'', status:'ativo', etiquetas:l, anexos:'1', origem:'', posicao:String(k)})); }
   D = {quadros, casos, hist, coms, grupos, etiquetas, equipe};
 }
 async function demoApi(acao, d){
