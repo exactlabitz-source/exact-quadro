@@ -127,7 +127,7 @@ h1,h2,h3,h4,.tab,.btn,.kpi b{font-family:Montserrat,"Segoe UI",system-ui,sans-se
 .tab-exames svg{width:17px;height:17px}
 .tab-exames b{min-width:28px;height:24px;display:inline-grid;place-items:center;border-radius:999px;background:#ffd23f;color:#3d2c00;font-size:15px;padding:0 8px;animation:pulsar 1.6s ease-in-out infinite}
 .tab-exames.on{outline:3px solid rgba(15,42,92,.3);outline-offset:2px}
-.forn .tab-exames{display:none!important}
+.forn:not(.recep) .tab-exames{display:none!important}body.recep .col .add-card{display:block!important}.recep #f-orig{display:none!important}body.recep .acts #m-arq{display:inline-flex!important}.recep #b-arqv,.recep #b-rec{display:none!important}
 .col.ex-col header h3{color:#fff}.col.ex-col header .n{background:rgba(255,255,255,.22);color:#fff}.col.ex-col .add-card{color:#fff}.col.ex-col .vazio{color:rgba(255,255,255,.6)}
 .card.ex-card{padding:0 0 8px;overflow:hidden}.card.ex-card .capa{margin:0 0 6px;border-radius:0}.card.ex-card .capa img{max-height:220px;object-fit:cover}
 .card.ex-card .lbls,.card.ex-card .pac,.card.ex-card .ex-meta{padding:0 10px}.card.ex-card .pac{font-weight:600;text-transform:none}
@@ -577,7 +577,8 @@ function estimarValor(c){
   return {itens, aCombinar, desconto:0, estimado:true};
 }
 const ehLeitura = () => S.perfil === 'leitura';
-const ehFornecedor = () => S.perfil === 'fornecedor' || ehLeitura();   // leitura = fornecedor que só visualiza
+const ehRecepcao = () => S.perfil === 'recepcao';   // recepção: só o quadro Exames
+const ehFornecedor = () => S.perfil === 'fornecedor' || ehLeitura() || ehRecepcao();   // leitura = fornecedor que só visualiza
 const valorOuEstimativa = c => ehFornecedor() ? null : (valorDe(c) || estimarValor(c));
 function vtagHTML(c){
   const v = valorOuEstimativa(c); if (!v) return '';
@@ -653,10 +654,11 @@ async function carregar(silencioso){
   if (j.usuario && String(j.usuario.perfil||'').toLowerCase() === 'leitura') j.casos = (j.casos||[]).filter(c => origemTipo(c) !== 'part');   // IOA: sem consultório particular
   Object.assign(S, {quadros:j.quadros, casos:j.casos, grupos:j.grupos||[], etiquetas:j.etiquetas||[], equipe:j.equipe||[], urlAcomp:j.urlAcomp||'', msgWhats:j.msgWhats||'', autoWhats:!!j.autoWhats, perfil:(j.usuario?.perfil||'').toLowerCase()});
   renderFiltroLbl();
-  if (!quadrosTrabalho().some(q => q.nome === S.atual)) S.atual = (quadrosTrabalho()[0]||{}).nome;
+  if (ehRecepcao() || (ehExames(S.atual) && quadro(EXAMES))) { if (ehRecepcao()) S.atual = EXAMES; }
+  else if (!quadrosTrabalho().some(q => q.nome === S.atual)) S.atual = (quadrosTrabalho()[0]||{}).nome;
   const n = naEntrada().length;
   S.carregado = true;
-  try { etqSalvar(); } catch(e){} setTimeout(atualizarRec, 0); document.body.classList.toggle('forn', ehFornecedor()); document.body.classList.toggle('naoadm', S.perfil !== 'admin'); if (S.perfil !== 'admin' && S.view === 'rel') S.view = 'entrada'; document.body.classList.toggle('leitura', ehLeitura());
+  try { etqSalvar(); } catch(e){} setTimeout(atualizarRec, 0); document.body.classList.toggle('forn', ehFornecedor()); document.body.classList.toggle('naoadm', S.perfil !== 'admin'); if (S.perfil !== 'admin' && S.view === 'rel') S.view = 'entrada'; document.body.classList.toggle('leitura', ehLeitura()); document.body.classList.toggle('recep', ehRecepcao());
   if (antes === null) S.view = ehFornecedor() ? 'quadro' : 'entrada';   // ao abrir, começa pela Entrada de casos (fornecedor: no quadro dele)
   if (silencioso && antes !== null && n > antes) toast(`${n - antes} caso(s) novo(s) chegaram na Entrada`, false, 'Ver', () => { S.view = 'entrada'; render(); });
   document.title = (n ? `(${n}) ` : '') + 'Exact · Quadro de Casos';
