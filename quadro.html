@@ -6,7 +6,11 @@
 <title>Exact · Quadro de Casos</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
-<meta name="theme-color" content="#00205b">
+<meta name="theme-color" content="#0a1f4d">
+<link rel="manifest" href="manifest-quadro.json">
+<link rel="apple-touch-icon" href="icone-quadro-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="EXACT Quadro">
 <style>
 :root{
   --navy:#00205b;--navy2:#0c3070;--teal:#de2777;--teal-d:#c01c62;--bg:#e9eef6;--card:#fff;--line:#d6deea;
@@ -278,6 +282,13 @@ body.arrastando,body.arrastando *{cursor:grabbing!important}
 .etq-lista label span.q{color:var(--mut);font-size:12px;text-align:right}
 .etq-rod{display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
 .etq-rod .muted{margin-right:auto}
+ #app-inst{margin-top:14px;text-align:center}#app-inst .btn{width:100%}#app-inst p{font-size:12.5px;margin:8px 0 0}
+#m-cam{display:none}#mbox.exame #m-cam{display:inline-flex}#mbox.exame #m-escpasta,#mbox.exame .drop small{display:none}
+@media (max-width:640px){
+  #board{scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
+  .col{min-width:86vw;width:86vw;scroll-snap-align:center}
+  #mbox.exame #m-cam{font-size:15px;padding:12px 16px;width:100%;justify-content:center}
+}
 @media print{.top,.tabs,.rmodo,.rd-acoes,#b-arqv{display:none!important}#app{background:#fff!important}#reports{overflow:visible}.rcard{box-shadow:none;border:1px solid #ddd;break-inside:avoid}}
 .rcard h4{margin:0 0 4px;font-size:14px}
 .rcard .sub{margin:0 0 10px;font-size:12px;color:var(--mut)}
@@ -444,6 +455,7 @@ details.serv label input{width:auto}
     <div class="f"><label for="l-pin">PIN</label><div class="pinbox"><input id="l-pin" type="password" required autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false"><button type="button" id="l-ver" aria-label="Mostrar PIN" title="Mostrar PIN">👁</button></div></div>
     <div class="erro" id="l-erro"></div>
     <button type="button" class="btn pri" id="b-entrar" style="width:100%">Entrar</button>
+    <div id="app-inst" hidden><button type="button" class="btn" id="b-instalar">📲 Instalar o app no celular</button><p class="muted" id="app-ios" hidden>No iPhone: toque em <b>Compartilhar</b> (o quadrado com a seta) e depois em <b>Adicionar à Tela de Início</b>.</p></div>
   </form>
   </div>
 </div>
@@ -521,6 +533,17 @@ function sair(){ try{ sessionStorage.removeItem('exq'); }catch(e){} location.rel
 // sem depender de "submit" de formulário (bloqueado em algumas pré-visualizações)
 $('#f-login').addEventListener('submit', e => { e.preventDefault(); entrar(); });
 $('#b-entrar').addEventListener('click', entrar);
+
+/* ===== APP NO CELULAR (PWA): instalar na tela inicial, igual ao ExactVIEWER ===== */
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+(() => {
+  const instalado = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (instalado) return;
+  let pedido = null;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedido = e; $('#app-inst').hidden = false; $('#app-ios').hidden = true; });
+  if (/iphone|ipad|ipod/i.test(navigator.userAgent)) { $('#app-inst').hidden = false; $('#b-instalar').hidden = true; $('#app-ios').hidden = false; }
+  $('#b-instalar').onclick = async () => { if (!pedido) return; pedido.prompt(); await pedido.userChoice.catch(() => {}); pedido = null; $('#app-inst').hidden = true; };
+})();
 ['#l-nome','#l-pin'].forEach(s => $(s).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); entrar(); } }));
 async function entrar(){
   S.user = {nome:$('#l-nome').value.trim(), pin:$('#l-pin').value.trim()};
@@ -1250,6 +1273,8 @@ function arquivosCaso(c){
   d.addEventListener('drop', e => { e.preventDefault(); e.stopPropagation(); enviarParaCaso(c, e.dataTransfer); });
   d.onclick = e => { if (e.target === d || e.target.tagName === 'B' || e.target.tagName === 'SMALL') $('#m-inarq').click(); };
   $('#m-escarq').onclick = e => { e.stopPropagation(); $('#m-inarq').click(); };
+  $('#m-cam').onclick = e => { e.stopPropagation(); $('#m-incam').click(); };
+  $('#m-incam').onchange = e => { enviarParaCaso(c, e.target.files); e.target.value = ''; };
   $('#m-escpasta').onclick = e => { e.stopPropagation(); $('#m-inpasta').click(); };
   $('#m-inarq').onchange = e => { enviarParaCaso(c, e.target.files); e.target.value = ''; };
   $('#m-inpasta').onchange = e => { enviarParaCaso(c, e.target.files); e.target.value = ''; };
@@ -1329,8 +1354,8 @@ function abrirCaso(id){
         <div class="drop" id="m-drop">
           <b>${ehExames(c.quadro) ? 'Arraste aqui a foto da requisição' : 'Arraste aqui fotos, STL, tomografia ou qualquer arquivo'}</b>
           <small>A pasta da tomografia (CD/pendrive) vira um .zip na pasta DICOM · STL vai para STL · fotos e vídeos para Fotos</small>
-          <div class="btns"><button type="button" class="btn sm" id="m-escarq">Escolher arquivos</button><button type="button" class="btn sm" id="m-escpasta">Escolher pasta da tomografia</button></div>
-          <input type="file" id="m-inarq" multiple hidden><input type="file" id="m-inpasta" webkitdirectory hidden>
+          <div class="btns"><button type="button" class="btn pri" id="m-cam">📷 Tirar foto da requisição</button><button type="button" class="btn sm" id="m-escarq">Escolher arquivos</button><button type="button" class="btn sm" id="m-escpasta">Escolher pasta da tomografia</button></div>
+          <input type="file" id="m-inarq" multiple hidden><input type="file" id="m-incam" accept="image/*" capture="environment" hidden><input type="file" id="m-inpasta" webkitdirectory hidden>
         </div>
         <div id="m-arqs"><p class="muted" style="margin:8px 0 0">Carregando arquivos…</p></div>
       </div>
