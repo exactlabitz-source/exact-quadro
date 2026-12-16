@@ -654,8 +654,8 @@ async function carregar(silencioso){
   if (j.usuario && String(j.usuario.perfil||'').toLowerCase() === 'leitura') j.casos = (j.casos||[]).filter(c => origemTipo(c) !== 'part');   // IOA: sem consultório particular
   Object.assign(S, {quadros:j.quadros, casos:j.casos, grupos:j.grupos||[], etiquetas:j.etiquetas||[], equipe:j.equipe||[], urlAcomp:j.urlAcomp||'', msgWhats:j.msgWhats||'', autoWhats:!!j.autoWhats, perfil:(j.usuario?.perfil||'').toLowerCase()});
   renderFiltroLbl();
-  if (ehRecepcao() || (ehExames(S.atual) && quadro(EXAMES))) { if (ehRecepcao()) S.atual = EXAMES; }
-  else if (!quadrosTrabalho().some(q => q.nome === S.atual)) S.atual = (quadrosTrabalho()[0]||{}).nome;
+  if (ehExames(S.atual) && quadro(EXAMES)) {}   // continua no Exames
+  else if (!quadrosTrabalho().some(q => q.nome === S.atual)) S.atual = ehRecepcao() && quadro(EXAMES) ? EXAMES : (quadrosTrabalho()[0]||{}).nome;
   const n = naEntrada().length;
   S.carregado = true;
   try { etqSalvar(); } catch(e){} setTimeout(atualizarRec, 0); document.body.classList.toggle('forn', ehFornecedor()); document.body.classList.toggle('naoadm', S.perfil !== 'admin'); if (S.perfil !== 'admin' && S.view === 'rel') S.view = 'entrada'; document.body.classList.toggle('leitura', ehLeitura()); document.body.classList.toggle('recep', ehRecepcao());
