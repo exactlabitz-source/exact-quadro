@@ -289,6 +289,8 @@ body.arrastando,body.arrastando *{cursor:grabbing!important}
   .col{min-width:86vw;width:86vw;scroll-snap-align:center}
   #mbox.exame #m-cam{font-size:15px;padding:12px 16px;width:100%;justify-content:center}
 }
+.manter{display:flex;align-items:center;gap:8px;margin:4px 0 10px;font-size:14px;color:#4a5578;cursor:pointer;user-select:none}
+.manter input{width:18px;height:18px;accent-color:#cc3a76;margin:0}
 /* ===== cara de app no celular ===== */
 .top-mais{display:contents}#b-menu,.bnav{display:none}
 @media (max-width:760px){
@@ -489,6 +491,7 @@ details.serv label input{width:auto}
     <p class="muted">Entre com seu nome e PIN da equipe.</p>
     <div class="f"><label for="l-nome">Nome</label><input id="l-nome" required autocomplete="username" autocapitalize="words" autocorrect="off" spellcheck="false"></div>
     <div class="f"><label for="l-pin">PIN</label><div class="pinbox"><input id="l-pin" type="password" required autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false"><button type="button" id="l-ver" aria-label="Mostrar PIN" title="Mostrar PIN">👁</button></div></div>
+    <label class="manter"><input type="checkbox" id="l-manter" checked> Manter conectado neste aparelho</label>
     <div class="erro" id="l-erro"></div>
     <button type="button" class="btn pri" id="b-entrar" style="width:100%">Entrar</button>
     <div id="app-inst" hidden><button type="button" class="btn" id="b-instalar">📲 Instalar o app no celular</button><p class="muted" id="app-ios" hidden>No iPhone: toque em <b>Compartilhar</b> (o quadrado com a seta) e depois em <b>Adicionar à Tela de Início</b>.</p></div>
@@ -571,9 +574,11 @@ let nLoad = 0;
 function carregando(on){ nLoad += on?1:-1; const l=$('#load'); l.style.width = nLoad>0 ? '70%' : '100%'; if(nLoad<=0) setTimeout(()=>{ if(nLoad<=0) l.style.width='0'; },300); }
 
 /* ===== SESSÃO ===== */
-function salvarSessao(){ try{ sessionStorage.setItem('exq', JSON.stringify(S.user)); }catch(e){} }
-function lerSessao(){ try{ return JSON.parse(sessionStorage.getItem('exq')||'null'); }catch(e){ return null; } }
-function sair(){ try{ sessionStorage.removeItem('exq'); }catch(e){} location.reload(); }
+/* "Manter conectado": guarda o login neste aparelho (localStorage) até clicar em Sair. Sem marcar, vale só até fechar a aba. */
+function salvarSessao(){ try{ const j = JSON.stringify(S.user); sessionStorage.setItem('exq', j); const m = $('#l-manter'); if (m && m.checked) localStorage.setItem('exq-manter', j); else localStorage.removeItem('exq-manter'); }catch(e){} }
+function lerSessao(){ try{ return JSON.parse(sessionStorage.getItem('exq') || localStorage.getItem('exq-manter') || 'null'); }catch(e){ return null; } }
+function esquecerSessao(){ try{ sessionStorage.removeItem('exq'); localStorage.removeItem('exq-manter'); }catch(e){} }
+function sair(){ esquecerSessao(); location.reload(); }
 
 // sem depender de "submit" de formulário (bloqueado em algumas pré-visualizações)
 $('#f-login').addEventListener('submit', e => { e.preventDefault(); entrar(); });
@@ -2159,7 +2164,7 @@ async function reentrar(s){
   for (let tent = 1; tent <= 3; tent++){
     try { await iniciar(); return; }
     catch(e){
-      if (/pin|inv[aá]lid|senha/i.test(e.message || '')) { try{ sessionStorage.removeItem('exq'); }catch(_){} S.user = null;
+      if (/pin|inv[aá]lid|senha/i.test(e.message || '')) { esquecerSessao(); S.user = null;
         $('#reentrando').hidden = true; $('#f-login').hidden = false; $('#l-nome').value = s.nome; $('#l-erro').textContent = e.message; return; }
       if (tent < 3) { $('#re-msg').textContent = `Conexão lenta, tentando de novo (${tent+1}/3)…`; await new Promise(r => setTimeout(r, 2500)); }
       else { $('#re-msg').textContent = `Sessão de ${s.nome}`; $('#re-erro').textContent = 'Não foi possível carregar o quadro: ' + (e.message || 'sem conexão'); $('#re-btns').hidden = false; }
@@ -2167,7 +2172,7 @@ async function reentrar(s){
   }
 }
 $('#re-tentar').onclick = () => reentrar(lerSessao() || S.user);
-$('#re-outra').onclick = () => { try{ sessionStorage.removeItem('exq'); }catch(e){} S.user = null; $('#reentrando').hidden = true; $('#f-login').hidden = false; };
+$('#re-outra').onclick = () => { esquecerSessao(); S.user = null; $('#reentrando').hidden = true; $('#f-login').hidden = false; };
 </script>
 </body>
 </html>
